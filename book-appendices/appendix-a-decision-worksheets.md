@@ -390,7 +390,7 @@ Convenient but not decision-driving. Don't let Tier 3 features override Tier 1-2
 - [ ] Compression efficiency (ZSTD, Snappy codecs materially reduce cold-storage cost; the exact ratio is workload-dependent, so measure it on your own data, and see the SDW Lab compression results in Appendix C for measured figures rather than relying on an illustrative one here)
 
 **Candidate Platforms**:
-- ✓ Iceberg + S3 (S3 lifecycle automated, Athena/Trino query Glacier slowly but functional, snapshot isolation immutable, Parquet codecs)
+- ✓ Iceberg + S3 (S3 lifecycle automated, Athena reads restored Glacier Flexible/Deep Archive objects only on Apache Hive tables, not Iceberg tables, so cold Iceberg data needs Glacier Instant Retrieval or a restore-and-copy step before Athena/Trino can query it, snapshot isolation immutable, Parquet codecs)
 - ⚠ Splunk (archive to S3 separate from indexed, archived data NOT queryable via SPL, which disqualifies it for "queryable 7-year retention")
 - ✓ Delta Lake + Cloud (Azure/AWS/GCS lifecycle, Spark on cold tiers, versioned Delta transaction log, Parquet codecs)
 - ⚠ ClickHouse (manual TTL policies, cold tier query slow without tier transparency, DELETE supported so not immutable by default; an audit risk for compliance-first use)
