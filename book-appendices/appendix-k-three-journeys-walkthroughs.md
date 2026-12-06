@@ -396,7 +396,7 @@ The Tier 2 scoring matrix and the three finalists it produced are in Marcus's va
 
 Marcus's POC tested at production scale to validate enterprise performance:
 
-**Test dataset**: 1 year historical logs (4.3 PB), real-time ingestion (12 TB/day)
+**Test dataset**: 1 year historical logs (4.4 PB), real-time ingestion (12 TB/day)
 **Workload mix**: 70% threat hunting (ad-hoc queries, 90-day to 1-year scans), 20% dashboards (real-time monitoring), 10% compliance queries (multi-year audit investigations)
 
 **Success criteria**:
@@ -433,13 +433,12 @@ ORDER BY failed_attempts DESC;
 - Iceberg table metadata update (5-10 seconds)
 - Total: 80-100 seconds (inside the <2-minute ingestion-to-query criterion, and acceptable for fraud detection when combined with a separate real-time alerting layer)
 
-✓ **Cost projection: $2.9M/year** (within $3.5M budget, all pricing as of Q4 2025)
+✓ **Cost projection: $2.9M/year** (year-1 run rate, within $3.5M budget, all pricing as of Q4 2025)
 
 Detailed cost breakdown:
-- **S3 storage (7-year tiered retention)**: $1.2M/year
-  - Year 1: S3 Standard ($0.023/GB/month) runs $1.0M/year for 3.6 PB
-  - Year 2-3: S3 Infrequent Access ($0.0125/GB/month) adds $0.15M/year incremental
-  - Year 4-7: S3 Glacier Flexible Retrieval ($0.0036/GB/month) adds $0.05M/year incremental
+- **S3 storage (year-1 run rate)**: $1.2M/year
+  - Year 1: S3 Standard ($0.023/GB/month) runs about $1.2M/year for 4.4 PB (12 TB/day × 365 days)
+  - The later-year tiers, S3 Infrequent Access ($0.0125/GB/month) for years 2-3 and S3 Glacier Flexible Retrieval ($0.0036/GB/month) for years 4-7, add to this as data ages into them and are not in the headline
 - **Athena query costs**: $800K/year
   - 500 TB scanned/day average (analysts, dashboards, compliance)
   - $5/TB scanned = $2,500/day × 365 days = $913K/year
@@ -451,7 +450,7 @@ Detailed cost breakdown:
   - AWS → Azure Synapse federated queries (15% of queries cross-cloud)
   - Egress: 450 TB/month × $0.09/GB = $486K/year
 
-**Total AWS-native stack**: $2.9M/year (17% buffer below $3.5M budget)
+**Total AWS-native stack**: $2.9M/year at the year-1 run rate (17% buffer below $3.5M budget)
 
 This $2.9M is the Athena-native baseline carried as Marcus's headline figure throughout the book. The architecture Marcus actually selected adds a Starburst Enterprise license (~$400K/year) for the ~10% of advanced federation and high-concurrency workloads, with Athena's query spend dropping as the heaviest queries move off it. That lands the all-in hybrid at roughly $3.0M/year (see Marcus's variant summary in the handbook's variants chapter), still inside the $3.5M budget.
 
@@ -966,7 +965,7 @@ Priya's Denodo virtualization approach for EU/US/China data sovereignty represen
 
 **Why Priya's TCO is roughly 4× higher than single-region baseline**: Multi-region complexity is exponential coordination overhead rather than just "multiply by 3 regions":
 - Data governance: Full-time FTE for GDPR/CCPA/China law compliance (vs 0.2 FTE for single-region)
-- Platform engineering: 2× FTEs coordinating across 15 autonomous IT teams (vs 1 FTE managing single environment)
+- Platform engineering: 2× FTEs coordinating across 15 autonomous IT teams (scenario assumption) (vs 1 FTE managing single environment)
 - Denodo premium: Virtualization licensing ($1.2M/year) vs open-source Trino federation ($0 licensing, but requires regional data export buy-in)
 - Political cost: API-only integration avoids regional disruption (avoiding 6-12 month negotiation delays worth $600K-1.2M in delayed value)
 

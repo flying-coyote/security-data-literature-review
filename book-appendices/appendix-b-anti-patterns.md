@@ -31,7 +31,7 @@ Selecting platform based on resume-building, industry hype, or "cool factor" rat
 
 The failure is a mismatch between technology complexity and team capacity. Bleeding-edge tooling needs ongoing maintenance, troubleshooting, and version upgrades, and when the team lacks the expertise to keep up, the result is operational failures, outages, and frustrated analysts. A platform nobody on staff can operate is an expensive thing that mostly sits there, because the cleverness of the architecture does no good once the one person who understood it is on vacation or gone.
 
-**Example failure** (from practitioner validation):
+**Example failure** (illustrative composite):
 > "We selected Apache Iceberg + self-hosted Trino because it was architecturally elegant and I wanted to learn distributed query engines. Six months later, our sole data engineer left for AWS. The remaining security team (20 SOC analysts, 3 security engineers) couldn't maintain Trino cluster (query planning optimization, connector debugging, JVM tuning). We migrated to Dremio Cloud at 2× monthly cost but 10× operational burden reduction. The 'resume-driven' decision cost us $300K in migration plus 6 months of degraded operations."
 
 ### Real-World Consequences
@@ -136,7 +136,7 @@ Adopting proprietary data formats, query languages, or schemas without consideri
 - Year 3: 1,500 rules, 120 dashboards → illustratively $300K-$600K migration cost (painful but possible)
 - Year 7: 2,400 rules, 180 dashboards, 7 years proprietary-format data → illustratively **$2M-$4M migration cost** (prohibitive, effectively locked in)
 
-The other cost is leverage. Once the vendor knows your switching cost, the negotiating power has shifted to their side, and annual price increases in the 15-25% range become hard to resist because you can't credibly threaten to leave. I've watched a schema-on-read SIEM renewal play out exactly this way: the customer opened with "we'll switch to Microsoft Sentinel," and the vendor's answer was that rewriting all the CIM content would run $2.7M, so here's an 8% increase, take it or leave it. The threat to leave only works when leaving is affordable, and lock-in is precisely the condition that makes it not.
+The other cost is leverage. Once the vendor knows your switching cost, the negotiating power has shifted to their side, and annual price increases in the 15-25% range become hard to resist because you can't credibly threaten to leave. A renewal conversation tends to go like this: the customer opens with "we'll switch to Microsoft Sentinel," and the vendor's answer is that rewriting all the CIM content would run $2.7M, so here's an 8% increase, take it or leave it. The threat to leave only works when leaving is affordable, and lock-in is precisely the condition that makes it not.
 
 ### Real-World Consequences
 
@@ -273,7 +273,7 @@ The team burns out under twelve to eighteen months of "we're migrating" with no 
 
 ### Real-World Consequences
 
-**Case Study** (practitioner validation):
+**Case Study** (illustrative composite):
 > "We attempted big-bang Splunk→Dremio migration: All 35 data sources, 1,800 rules, 140 dashboards in 6-month timeline. Reality: 18 months, $2.3M over budget (dual-platform overlap), 40% team turnover (burnout), and we STILL hadn't migrated 10 'legacy' data sources. If we'd done a phased rollout (5 sources at a time, proving value incrementally), we'd have completed in 12 months with 1/3 the cost and no team turnover."
 
 ### Prevention Strategies
@@ -318,7 +318,7 @@ The team burns out under twelve to eighteen months of "we're migrating" with no 
 
 ### Description
 
-Manually mapping security data source schemas to OCSF (v1.x; v1.10.0 as of 2026-11-24, released 2026-11-20) or another normalized schema without using LLM-assisted tooling. In my experience this runs illustratively 6-16× longer in development time and leaves more semantic validation errors behind, but treat that multiplier as an order-of-magnitude from practitioner experience, consistent with the CISA Zeek-OCSF project, rather than a benchmarked rate.
+Manually mapping security data source schemas to OCSF (v1.x; v1.10.0 as of 2026-11-24, released 2026-11-20) or another normalized schema without using LLM-assisted tooling. The mapping step runs roughly 6-9× longer by hand, which is the CISA Zeek-OCSF project's own figure for its work (Appendix F), and in my experience the manual route also leaves more semantic validation errors behind, but treat that multiplier as a self-assessed project figure rather than a benchmarked rate.
 
 **Symptoms** (the hour figures here are illustrative practitioner estimates, consistent with the rest of this anti-pattern, not a benchmarked rate):
 - Data engineer spends 2-4 hours per data source manually writing transformation logic
@@ -335,8 +335,8 @@ Manually mapping security data source schemas to OCSF (v1.x; v1.10.0 as of 2026-
 
 **Time Multiplier Without LLM Assistance** (illustrative ranges from practitioner experience, not a benchmarked study; Tier C):
 - **Manual mapping**: roughly 2-4 hours per source (40 sources ≈ 80-160 hours)
-- **LLM-assisted**: roughly 15-20 minutes per source (40 sources ≈ 10-13 hours)
-- **Illustratively a 6-16× efficiency gain** by using an LLM to generate initial mappings, with semantic validation on top
+- **LLM-assisted**: roughly 15-20 minutes per source of mapping-plus-review time (40 sources ≈ 10-13 hours)
+- **Roughly a 6-9× efficiency gain on the mapping step**, the CISA Zeek-OCSF project's own figure (Appendix F), from using an LLM to generate initial mappings with semantic validation on top, though the endpoints of the two estimates above would give a wider 6× to 16× and I'd rather carry the figure the project reported than that ratio
 
 ### Real-World Consequences
 
@@ -401,7 +401,7 @@ FROM crowdstrike_raw
 - **Step 2**: Data engineer reviews ambiguous fields (15-30 min)
 - **Step 3**: Test with sample data (10-15 min)
 - **Step 4**: Validate detection rules work correctly (30-45 min)
-- **Total**: 100-150 minutes (vs. 2-4 hours manual)
+- **Total**: 100-150 minutes (vs. 2-4 hours manual), a total that includes the sample-data test and the detection-rule validation, which the manual figure does not, and which is why the calendar gain in the timeline above is nearer 2× than 6×
 
 **3. Iterative Refinement (Not Perfection)**:
 - An LLM gets most mappings right on the first pass in my experience (illustratively the large majority, not a measured rate), so start using the output immediately rather than holding it back for review
