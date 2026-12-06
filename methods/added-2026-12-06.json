@@ -1,0 +1,9 @@
+{
+ "note": "Sixteenth dated taxonomy input: one entry added 2026-12-06 by the December monthly refresh under MASTER-BIBLIOGRAPHY.md section 'Monthly Refresh Additions (2026-12-06)'. 'What's New in DuckLake 1.1' is the DuckLake project's release post with its migration documentation (open_source_project_docs_or_repo, Tier B for what the release does; its benchmark table is flagged Tier C in the entry). Categorised like the Arroyo 0.16.0 release post in the fifteenth record. Verified at its primary on 2026-12-06 as its Validation Status line records. Earlier records stay frozen per the never-retro-edit convention.",
+ "entries": [
+  {
+   "title": "What's New in DuckLake 1.1 (DuckDB team, 2026)",
+   "category": "open_source_project_docs_or_repo"
+  }
+ ]
+}

@@ -2,7 +2,7 @@
 type: tracker
 title: "Monthly Update Tracker: Maintenance Cadence and Update Log"
 created: 2025-11-14
-updated: 2026-11-23
+updated: 2026-12-06
 tags: [literature-review, monthly-cadence, maintenance, update-log]
 ---
 
@@ -24,7 +24,7 @@ Three cycles run at different speeds, because the bibliography, the hypotheses a
 
 | Measure | Value | Basis |
 |---|---|---|
-| Evidence Level A | 23.1% live (64/277 tiered, recounted 2026-11-23) | Derived by `scripts/count_reconcile.py`. Reported as a description since the target was retired on 2026-08-19 (`METHODOLOGY.md` §8.1a); the 2026-08-19 audit checked all 229 tiered entries (96 from Level A downward, of which 57 moved, then the resulting 190 B and C entries upward) and found nothing under-tiered |
+| Evidence Level A | 23.0% live (64/278 tiered, recounted 2026-12-06) | Derived by `scripts/count_reconcile.py`. Reported as a description since the target was retired on 2026-08-19 (`METHODOLOGY.md` §8.1a); the 2026-08-19 audit checked all 229 tiered entries (96 from Level A downward, of which 57 moved, then the resulting 190 B and C entries upward) and found nothing under-tiered |
 | Sources older than 12 months | 132 of 274 dated entries (48.2%) by publication year, 2026-11-23; the checker reads 103 (37.6%) | The freshness rule in `scripts/weekly_health_check.py` takes the newest year anywhere on the Date line (before 2025 counts as old), so check and verification dates written into Date-line notes make entries read as recent; 29 entries differ for that reason (see the November 2026 entry). With those notes ignored the count was 142 (51.8%) before the stale-source review and is 132 after it; the checker read 123 of 274 (44.9%) before the review, 123 of 268 (45.9%) before the six November additions, and 91 in July 2026. Over the 40% escalation line |
 | Hours per update | logged per entry below | `scripts/automation_dashboard.py` averages the latest month |
 
@@ -481,6 +481,31 @@ Three cycles run at different speeds, because the bibliography, the hypotheses a
 **Freshness after the review**: the health check now reads 103 of 274 dated entries (37.6%) as older than twelve months, down from 123 (44.9%), but that number is not a publication-year count, because the rule takes the newest year anywhere on the Date line and both this review and earlier passes wrote check or verification dates into Date-line notes. Of the 20 entries that left the checker's list in this pass, ten moved because the date itself changed (a newer publication date or edition for Netflix 2025-12-22, Rahman et al. 2025 and PTEFv4, and a living-document range for ClickHouse IP types, DuckDB Overview, Flink checkpointing, Purview, AWS Well-Architected, the Open Cybersecurity Alliance and MITRE CAR), and ten only because a note in parentheses carries a later year: seven 2026-11-23 check dates (SK Telecom, the Merced channel, Prosci, Gartner, Tenzir, Hunters and Stillions), Unity Catalog's note on its repointed pages, and page-modified dates on the 2019 Microsoft AI/ML page and the 2018 Confluent post. Scanning all 274 Date lines with every parenthetical and italic note ignored, 29 entries read as recent only through a note: those ten, fourteen with verification dates from the July 2026 passes (Cloudflare twice, Confluent's Kafka benchmark, Azure, Anyscale, Cloudera Impala, phData, Cloudera TEI Public Cloud, Uber Palette, the champion-challenger post, ClickHouse vs Snowflake, the business-AI post, RunReveal and Pebbles), and five whose "updated February 2026" or later-feature notes may reflect a real revision (LinkedIn Kafka Streams, Netflix Kafka tiered storage, Amazon Security Lake, OCSF joining the Linux Foundation, S3 Tables). By publication year the count is 132 of 274 (48.2%), down from 142 (51.8%) before the review, so the corpus is well over the 40% escalation line and the checker's pass at 103 comes from those notes.
 
 **Note on the freshness metric**: the metric counts publication year, which is the right reading for the question it asks (how old is the evidence), so a foundational source that was re-read and verified today, such as Conway 1968, Brooks 1995, Axelsson's base-rate paper or Sommer and Paxson 2010, stays "outdated" by that rule however carefully it was checked, and a review like this one can only move the count by finding a newer edition or by writing dates onto the Date line, which is the drift described above. Proposed, not implemented: a `**Last Verified**: YYYY-MM-DD` field on each entry that a review writes in place of check dates on the Date line, a cleanup that moves the dated notes off the 29 Date lines named above (deciding for the five "updated" notes whether the revision is real), and a change to `scripts/weekly_health_check.py` so it reports two numbers side by side, the publication-year share as now and the share of entries not verified at the primary in the last twelve months, with the 40% escalation applying to the second, since that is the one a maintainer can act on.
+
+---
+
+## December 2026 Update
+
+### Update: monthly refresh, format and schema currency and one admission (December 6, 2026, Unreleased)
+
+**Time Investment** (Claude Code session, single agent; estimated, not timed):
+- **Total: ~1 hour**
+
+**What changed**:
+- One source added under "Monthly Refresh Additions (2026-12-06)" in `MASTER-BIBLIOGRAPHY.md`: the DuckLake 1.1 release post (DuckDB team, 2026-10-21) at Level B, with its own benchmark table flagged Tier C. The corpus moves from 279 to 280 catalogued entries, 278 tiered, A 64 / B 174 / C 40 (23.0% Level A).
+- Five entries given dated "Refresh (2026-12-06)" lines, and two verdicts changed: the DuckLake v1.0 entry's 2026-11-17 line saying 1.0 was still current is superseded (1.1 shipped 2026-10-21) and its two upstream issues are recorded as closed, while the first-party observations stay pinned to DuckDB 1.5.3; the Iceberg v4 milestone entry now gives eleven items (ten open, one closed), the closed one being PR #16025, V4 spec changes merged on 2026-10-14. OCSF v1.8.0 (1.10 still current, draft PR #1856 for an agent-activity class), Vortex (0.96.0, Iceberg PR #15915 still open) and Polaris 1.0 (1.9.1) got currency notes with verdicts unchanged.
+- `methods/added-2026-12-06.json` added as the sixteenth dated taxonomy input and wired into `scripts/derive_source_taxonomy.py`; `methods/source-taxonomy.json` regenerated at 280 entries (77 peer-reviewed, 27.5%).
+- Every gated count surface regenerated by `scripts/count_reconcile_fix.py --apply` (54 surfaces in 9 files), and the derivation date on the regenerated lines moved to 2026-12-06.
+
+**What was verified**:
+- Each item was read at its primary on 2026-12-06: the GitHub API for the Iceberg milestone and pull requests, the OCSF release list, `version.json` and pull requests, the DuckLake issues and pull requests, the Vortex and Polaris release lists, the DuckLake 1.1 post and migration page, and the Iceberg spec page.
+- `scripts/count_reconcile.py` (all 79 surfaces agree), `scripts/validate_metadata.py`, `scripts/derive_vendor_rollups.py --check`, `scripts/derive_source_taxonomy.py --check` and `scripts/repoint_moved_paths.py --check` pass after the changes. `validate_metadata.py` skips its schema check because cffconvert is not installed.
+
+**Owed**: an independent second read of the numbers in this refresh, which was run by one agent; a lab re-run of the DuckLake catalog failure-mode bench on DuckDB 2.0.1 with DuckLake 1.1 before #1215 or #1184 is quoted as current or as fixed; the same currency note for `book-appendices/appendix-i-query-engine-selection.md` (lines 1001 and 1002 carry both issues as version-bound rows), which another session had open today and was left alone; Figures 2 and 3 not re-rendered after the count change (the Figure 2 script's constants were regenerated, the PNGs were not); no full link check this month; no rows added to `methods/verification-2026-11/ledger.json`.
+
+**Staged for the owner**: nothing new that moves a score. The Tsegai et al. triage benchmark (arXiv 2610.10608) stays declined on the November reason, with its NeurIPS 2026 workshop poster noted in `RESEARCH-JOURNAL.md`; the Elastic Security Labs agentic-SOC benchmark and SIABench are outside the window and listed there as unverified candidates. The Fugue question from November is still open.
+
+**Freshness**: the health check reads 103 of 275 dated entries (37.5%) as older than twelve months. The publication-year count in "Current measures" was not recomputed.
 
 ---
 

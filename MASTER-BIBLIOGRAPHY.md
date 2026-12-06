@@ -8,9 +8,9 @@ tags: [bibliography, literature-review, security-data, lakehouse, clickhouse, oc
 # Master Bibliography - Living Literature Review
 
 **Purpose**: The citation record for the Security Data Works evidence program, which covers the handbook *Modular Open Architecture (MOAR) for Cybersecurity Data*, the securitydataworks.com essays and research pages, and this review's own manuscript. Each `#### ` block below is one source, with its evidence level, what it is cited for, what it actually says, and how it was checked.
-**Last Updated**: November 23, 2026 (monthly refresh: six sources added under "Monthly Refresh Additions (2026-11-23)", eight older entries re-read at their primaries with dated refresh notes, two dead links moved to archived copies). November 17, 2026: verification sweep of every entry, recorded in `methods/verification-2026-11/`; the retired December 2025 benchmark entry rewritten to cite the public SDW Lab re-run; the October 2025 extraction log moved to `archive/bibliography-extraction-log-2025-10.md`). Earlier changes are in [CHANGELOG.md](CHANGELOG.md).
-**Total Sources**: 279 catalogued `#### ` blocks (277 tiered sources + 2 documented stubs — the "Declined — EITT Academy" no-primary record and the retired phantom "Streaming vs Batch Cost Differential" CloudZero placeholder). The counts on this page are derived from the blocks by `scripts/count_reconcile.py`, which fails the build when any gated surface disagrees with them.
-**Evidence Quality**: 23.1% Evidence Level A (live-derived 2026-11-23: 64 of 277 tiered entries; 173 B, 40 C, across 279 `#### ` blocks incl. 2 documented stubs). The share is reported descriptively and has no target attached. It sits where it does because Level A is reserved for peer-reviewed research and official standards, so vendor engineering blogs, trade books, conference talks and production case studies tier at B however good their evidence is, and much of what a practitioner needs to know about security data platforms is published mainly in those forms.
+**Last Updated**: December 6, 2026 (monthly refresh: one source added under "Monthly Refresh Additions (2026-12-06)" and five format and schema entries given dated refresh notes read at their primaries). November 23, 2026 (monthly refresh: six sources added under "Monthly Refresh Additions (2026-11-23)", eight older entries re-read at their primaries with dated refresh notes, two dead links moved to archived copies). November 17, 2026: verification sweep of every entry, recorded in `methods/verification-2026-11/`; the retired December 2025 benchmark entry rewritten to cite the public SDW Lab re-run; the October 2025 extraction log moved to `archive/bibliography-extraction-log-2025-10.md`). Earlier changes are in [CHANGELOG.md](CHANGELOG.md).
+**Total Sources**: 280 catalogued `#### ` blocks (278 tiered sources + 2 documented stubs — the "Declined — EITT Academy" no-primary record and the retired phantom "Streaming vs Batch Cost Differential" CloudZero placeholder). The counts on this page are derived from the blocks by `scripts/count_reconcile.py`, which fails the build when any gated surface disagrees with them.
+**Evidence Quality**: 23.0% Evidence Level A (live-derived 2026-12-06: 64 of 278 tiered entries; 174 B, 40 C, across 280 `#### ` blocks incl. 2 documented stubs). The share is reported descriptively and has no target attached. It sits where it does because Level A is reserved for peer-reviewed research and official standards, so vendor engineering blogs, trade books, conference talks and production case studies tier at B however good their evidence is, and much of what a practitioner needs to know about security data platforms is published mainly in those forms.
 
 **How to read an entry.**
 - **Evidence Level** follows [METHODOLOGY.md §3.1](METHODOLOGY.md). A is peer-reviewed research, an official standard, or a normative framework from a neutral non-commercial body (MITRE D3FEND and ATLAS, which are primary for taxonomy and silent on efficacy). B is "practitioners and production evidence — production deployments and case studies with real numbers, vendor engineering blogs, industry-conference talks, trade books, analyst reports, expert interviews, government advisories, and official project documentation", which is real evidence but not independently reviewed (expert interviews appear in that definition, but this file catalogues only published works, per the Boundary rule below). C is "vendor blog posts, product documentation, and conference talks not backed by production measurement", catalogued with its bias flagged and never carrying a hypothesis on its own, and D (marketing material, unverified claims, speculation) is excluded from the corpus.
@@ -2829,9 +2829,10 @@ and nothing may be attributed to one.
 - Limited production adoption
 
 **Citations**: Emerging technologies, file formats
-**Notes**: **NEEDS VALIDATION** - Performance claims unverified. Monitor for production adoption.
+**Notes**: **NEEDS VALIDATION** - Performance claims unverified. Monitor for production adoption. *(note added 2026-12-06: a first-party lab check now exists, Tier B and single host, and it did not reproduce the README multiples: SDW Lab `ocsf-vortex-format/results-common-engine-2026-12-05/RESULTS-common-engine-2026-12-05.md` read both formats through DuckDB at 1,000,000 rows and measured a full-scan Parquet-to-Vortex ratio of 1.87 on DuckDB 1.5.3 and 1.53 on 2.0.1, a needle ratio of 1.62 and 1.12 (the 2.0.1 needle indeterminate on run-to-run variation), and Vortex writes about 1.8× to 1.9× slower. The Evidence Level of this entry is unchanged.)*
 
 **Validation Status**: ⚠️ Unvalidated performance claims
+**Refresh (2026-12-06)**: the newest release is 0.96.0 (2026-12-01), after 0.94.0 on 2026-11-24 and 0.95.0 on 2026-11-25 (https://github.com/vortex-data/vortex/releases). The Apache Iceberg pull request that would add Vortex as a file format, #15915 "Core: Add Vortex format to Iceberg" (https://github.com/apache/iceberg/pull/15915), is open and unmerged at 82 commits and 291 changed files, last updated 2026-11-25. The Evidence Level is unchanged.
 
 ---
 
@@ -4283,6 +4284,7 @@ fetched and confirmed live, and each claim checked against the primary page (202
 **Citations**: Apache Iceberg. *V4 Spec — Milestone #58*. https://github.com/apache/iceberg/milestone/58
 **Validation Status**: ✅ Active (verified 2026-06-05)
 **Currency (2026-11-17)**: the Iceberg spec page still says "Version 4 is under active development and has not been formally adopted" (https://iceberg.apache.org/spec/), so v3 remains the newest adopted format version; the newest library release is 1.12.0 (2026-09-30).
+**Refresh (2026-12-06)**: milestone 58 now lists eleven items, ten open and one closed (GitHub API `repos/apache/iceberg/milestones/58` and its issue list, read 2026-12-06), so the "2 tracked proposals" above describes the milestone as it stood in June. The closed item is PR #16025, "Spec: V4 Adaptive Metadata Tree Spec Changes", which merged on 2026-10-14 as 256 added and 77 deleted lines in `format/spec.md` (https://github.com/apache/iceberg/pull/16025) and is the one merged pull request on the milestone. Its description says "There will be other PRs for updating the scan planning section, adding implementation notes for CDC etc.", so what merged is a part of the V4 design, and the spec page still reads "Version 4 is under active development and has not been formally adopted" (https://iceberg.apache.org/spec/, re-read 2026-12-06). The ten open items are Relative Path Support (#13141), Column Stats Improvements (#13153), Efficient column updates (#15146), an RFC on derived column support (#15923), Default Value Expressions (#17616), a monotonic snapshot timestamp with a `_last_updated_timestamp_ms` metadata column (#17619), collation support for string types (#17620), File Type Support (#17919), Vector Type Support (#18297) and a pull request to store the root manifest encryption key directly in V4 snapshots (#18503). The newest library release is still 1.12.0 (2026-09-30), and v3 is still the newest adopted format version.
 
 ---
 
@@ -4308,6 +4310,7 @@ fetched and confirmed live, and each claim checked against the primary page (202
 **Citations**: DuckDB team (2026, Apr 13). *DuckLake v1.0*. https://duckdb.org/2026/04/13/ducklake-10. First-party failure-mode findings: `sdw-lab-benchmarks/ducklake-catalog-failuremodes/FINDINGS-2026-06-14.md` (ab4e4d6).
 **Validation Status**: ✅ Active (verified 2026-06-05); first-party BENCH-E observations added 2026-06-14 (version-bound to DuckDB 1.5.3 + DuckLake e6a3bd0a; #1215/#1184 OPEN, re-check next release)
 **Currency (2026-11-17)**: DuckLake 1.0 is still the current release per https://ducklake.select/; the first-party observations above are pinned to DuckDB 1.5.3, while DuckDB itself is now at v2.0.0 (released 2026-10-21), so they need a re-run before being quoted against a current DuckDB.
+**Refresh (2026-12-06)**: the 2026-11-17 line above was already out of date when it was written, because DuckLake 1.1 was released on 2026-10-21 (https://ducklake.select/2026/10/21/ducklake-11/, catalogued under "Monthly Refresh Additions (2026-12-06)"), so 1.0 is the previous specification version and the findings above stay version-bound to it. Both upstream issues behind the "PERSISTS" lines are now closed as completed (GitHub API `repos/duckdb/ducklake`, read 2026-12-06): #1215 on 2026-10-06, the day PR #1556 ("Keep rows deleted in both a delete file and the inlined deletes out of scans") merged, and #1184 on 2026-09-24, the day PR #1451 ("Honor ducklake_default_data_inlining_row_limit at CREATE TABLE") merged, with PR #1642 ("Skip inlining for tables wider than the metadata backend allows") merged on 2026-10-10. Which DuckLake release carries each fix was not established here. The two "PERSISTS" lines are measurements on DuckDB 1.5.3 with DuckLake e6a3bd0a and have not been re-run on a current stack: the lab's DuckDB 2.0.1 guard sweep of 2026-12-05 ([RESULTS-2026-12-05.md](https://github.com/flying-coyote/sdw-lab-benchmarks/blob/49e34c7/duckdb-2x-guard-sweep/RESULTS-2026-12-05.md)) did not include the catalog failure-mode bench, and its caveats say the DuckLake 1.1 compatibility question is not tested beyond file and commit counts. So the lines should be read as history for that stack, and a re-run on DuckDB 2.0.1 with DuckLake 1.1 is owed before either is quoted as current or as fixed.
 
 ---
 
@@ -4343,6 +4346,7 @@ fetched and confirmed live, and each claim checked against the primary page (202
 **Validation Status**: ✅ Active (verified 2026-06-05; day-of-month unconfirmed)
 **Currency (2026-11-17)**: superseded as the current release by OCSF v1.9.0 (https://github.com/ocsf/ocsf-schema/releases, published 2026-08-03; v1.10.0-dev listed at https://schema.ocsf.io/). Findings above describe v1.8.0 and stay version-bound to it.
 **Refresh (2026-11-23)**: OCSF v1.10.0 was released on 2026-11-20 (tag `1.10`, https://github.com/ocsf/ocsf-schema/releases/tag/1.10), so it is now the current release and the "v1.10.0-dev" above is out of date. Its changelog adds a `dns_zone_transfer_activity` event class, an optional `ai_capability` attribute and object for the `ai_operation` profile that v1.8.0 introduced, an `ai_status` object, a `physical_site` profile and a `firewall_rule_evaluation` object.
+**Refresh (2026-12-06)**: 1.10 (tag published 2026-11-20) is still the newest release, and `version.json` on the main branch reads 1.11.0-dev (GitHub API `repos/ocsf/ocsf-schema`, read 2026-12-06). One change in flight bears on agent telemetry: draft PR #1856, "Add `AI Agent Activity` event class", opened on 2026-12-03 (https://github.com/ocsf/ocsf-schema/pull/1856), proposes a class `ai_agent_activity` (uid 6009, Application category) with nine activities running from Session Start to Compact, and its description says it supersedes the earlier draft #1754 at the maintainers' request. Both pull requests are open, unmerged drafts, so no released OCSF version carries an agent-activity class and neither should be cited as if one does.
 
 ---
 
@@ -4550,6 +4554,7 @@ The 2026-06-13 Gemini-DR lit-review intake surfaced an EITT Academy vendor-guide
 **Citations**: Apache Polaris (2026, Feb 19). *Apache Polaris Graduates to Top-Level Project*; Apache Polaris 1.0.0 docs (Security and access control).
 **Validation Status**: ✅ Active (verified 2026-06-13 via WebFetch — graduation at the ASF-official blog + IPMC vote, and credential vending in the 1.0.0 docs)
 **Currency (2026-11-17)**: Apache Polaris has released up to 1.9.0 (https://github.com/apache/polaris/releases, published 2026-11-14), so the Polaris 1.0 statements above are version-bound history.
+**Refresh (2026-12-06)**: the newest Polaris release is now 1.9.1, published 2026-11-29 (https://github.com/apache/polaris/releases). Only the release list was read, so nothing above is re-verified against the 1.9.1 documentation.
 
 ---
 
@@ -6116,3 +6121,40 @@ Added in the November 2026 monthly refresh. Each source was published or first c
 **Citations**: SDW Lab (2026). *stream-complexity: batch vs streaming operational complexity* [benchmark results]. https://github.com/flying-coyote/sdw-lab-benchmarks/tree/master/stream-complexity
 **Notes**: Self-authored, so it is labelled first-party and cannot stand as independent evidence. The v2 falsifier "sits on a knife-edge that depends on rounding 1.50×" and is "reported rather than resolved" (lab README line 31 at 08f1044), and the confidence move it would trigger is already staged for the owner on the lab side. Quote the complexity proxies with the honesty boundary at line 3 of the July results file attached.
 **Validation Status**: ✅ Verified 2026-11-23 (July and v2 results files read in the public repository at commit 08f1044; every figure above quoted from the line cited; both pinned commit URLs return HTTP 200, and 08f1044 is an ancestor of master)
+
+---
+
+## Monthly Refresh Additions (2026-12-06)
+
+Added in the December 2026 monthly refresh, which covers 2026-11-23 to 2026-12-06 and also picks up one October release that the November pass recorded wrongly. The source was read at its primary on 2026-12-06 and moves no hypothesis score. The other changes of this refresh are dated "Refresh (2026-12-06)" lines on the Iceberg v4, DuckLake v1.0, OCSF v1.8.0, Vortex and Polaris 1.0 entries above.
+
+---
+
+#### What's New in DuckLake 1.1 (DuckDB team, 2026)
+
+**Authors**: The DuckDB team
+**Date**: October 21, 2026; read 2026-12-06
+**URL**: https://ducklake.select/2026/10/21/ducklake-11/
+**Alt URL**: https://ducklake.select/docs/stable/duckdb/migrations/upgrading_to_ducklake_1_1.html
+**Evidence Level**: B (project release post and documentation, authoritative for what the 1.1 specification and its DuckDB extension do; the post's own benchmark table is Tier C under the 2026-11-03 ruling in METHODOLOGY §3.1, because it is the project measuring itself)
+**Relevance**:
+- H-ARCH-01 (context): DuckLake is the SQL-catalog alternative that the Iceberg dominance claim is read against, and 1.1 moves it closer to Iceberg in one place the post names, the new epoch partition transforms, which it says "follow the Iceberg convention"; it also lets one Puffin delete file hold the deletion vectors of several snapshots. The post says nothing about adoption share, so it adds to what the format can do and leaves the dominance claim where it was.
+- Currency of the DuckLake v1.0 entry and its first-party failure-mode observations, which are pinned to DuckDB 1.5.3 and a pre-1.1 extension commit.
+
+**Key Findings**: The post opens "We are proud to release version 1.1 of the DuckLake specification and its DuckDB reference implementation". The extension "keeps reading and writing DuckLake 1.0 catalogs", and moving a catalog to the 1.1 specification is opt-in through `AUTOMATIC_MIGRATION true`; the migration page adds that "A migrated catalog cannot be downgraded" and that a new catalog is created at 1.1 unless `DUCKLAKE_VERSION '1.0'` is given. The changes the post lists as needing the 1.1 specification are nested schemas, VARIANT inlining for PostgreSQL and SQLite catalogs, a "NULL" type, epoch partition transforms, multi-snapshot Puffin delete files, exact string statistics, row-group counts kept in the catalog and a `_ducklake_` prefix on inlined system columns. The team also reports "more than 1.5 million downloads last week (October 12 to 18, 2026)" and "more than 200 bug fixes" merged since 1.0, both project-reported.
+
+*Vendor's own benchmark, treat the multiples as Tier C*: the post compares 1.1 with the 1.0 release on DuckDB 1.5.6, as the median of three runs with 8 threads on one Apple M5 Pro with 48 GB of memory, local files, and PostgreSQL 17 on the same machine. All seven rows of its table:
+
+| Operation | Catalog | 1.0 | 1.1 | Speedup |
+|---|---|---|---|---|
+| Attach and SHOW ALL TABLES with 10,000 tables | DuckDB | 3.7 s | 0.52 s | 7× |
+| Attach and SHOW ALL TABLES with 10,000 tables | PostgreSQL | 21.8 s | 0.82 s | 27× |
+| Attach and query a table with 3,000 STRUCT columns | DuckDB | 4.2 s | 0.14 s | 29× |
+| Commit 100,000 inlined rows | DuckDB | 4.6 s | 0.10 s | 46× |
+| Commit 100,000 inlined rows | PostgreSQL | 12.8 s | 0.13 s | 102× |
+| Create 5,000 tables in one transaction | DuckDB | 15.3 s | 6.0 s | 2.6× |
+| Create 5,000 tables in one transaction | PostgreSQL | 117 s | 1.5 s | 80× |
+
+**Citations**: DuckDB team (2026, Oct 21). *What's New in DuckLake 1.1*. https://ducklake.select/2026/10/21/ducklake-11/
+**Notes**: The table compares DuckLake with its own previous version on a laptop, so it says how much catalog overhead 1.0 carried and nothing about DuckLake against Iceberg or about object-store deployments. The lab has not measured 1.1: its first-party DuckLake observations are still the DuckDB 1.5.3 ones in the DuckLake v1.0 entry. The ducklake.select FAQ describes the release as "DuckLake 1.1, released in October 2026, is a minor release".
+**Validation Status**: ✅ Verified 2026-12-06 (post and migration page read at ducklake.select; every quotation and all seven table rows taken from the post text)

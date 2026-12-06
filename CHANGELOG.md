@@ -9,6 +9,20 @@ and this project adheres to semantic versioning for documentation releases.
 
 ## [Unreleased]
 
+### 2026-12-06: monthly refresh (one admission, five currency notes)
+
+```
+Counter 1 (hypotheses assessed, manuscript 3.7): 9  [Strongly Validated=1, High Confidence=2, Moderate=2, Preliminary=4]
+Counter 2 (bibliography tiers): 280 blocks / 278 tiered / 2 stubs; A=64 B=174 C=40; Level-A 23.0%
+```
+
+- **Added (1).** A new section, "Monthly Refresh Additions (2026-12-06)", at the end of `MASTER-BIBLIOGRAPHY.md`, with the DuckLake 1.1 release post (DuckDB team, 2026-10-21) at Level B for what the release does and its 1.0-against-1.1 benchmark table (seven rows, 2.6× to 102×, one laptop) flagged Tier C. One admission is below the two to five the procedure asks for, because nothing else found in the window both passed the tier rules and bore on a hypothesis.
+- **Refresh notes (5).** DuckLake v1.0: the 2026-11-17 line calling 1.0 the current release is superseded, upstream issues #1215 and #1184 are recorded as closed, and the first-party "PERSISTS" observations stay version-bound to DuckDB 1.5.3 with a re-run owed. Iceberg v4 milestone: eleven items (ten open, one closed), PR #16025 (V4 adaptive metadata tree spec changes) merged 2026-10-14 as the one merged pull request on the milestone, spec page still says V4 is not adopted. OCSF v1.8.0: 1.10 still current, main at 1.11.0-dev, draft PR #1856 (AI Agent Activity class) supersedes draft #1754, both unmerged. Vortex: 0.96.0, Iceberg PR #15915 still open. Polaris: 1.9.1.
+- **Counts.** `methods/added-2026-12-06.json` wired into `scripts/derive_source_taxonomy.py`, `methods/source-taxonomy.json` regenerated (280 entries, 77 peer-reviewed, 27.5%), then `scripts/count_reconcile_fix.py --apply` rewrote 54 gated surfaces across 9 files, and the derivation date on the rewritten lines was moved to 2026-12-06.
+- **Not admitted.** Tsegai et al. (arXiv 2610.10608) stays declined on the 2026-11-23 reason; the Elastic Security Labs agentic-SOC benchmark, SIABench and a Confluent security-lake post are outside the window or Tier C. `RESEARCH-JOURNAL.md` has the list.
+- **Owed.** An independent second read of this refresh's numbers; a lab re-run of the DuckLake catalog failure-mode bench on a current stack; the matching currency note in `book-appendices/appendix-i-query-engine-selection.md`; re-rendered Figures 2 and 3; a full link check. No hypothesis score, confidence or tier moved.
+- **Checks.** `count_reconcile.py` (all 79 surfaces agree), `validate_metadata.py`, `derive_vendor_rollups.py --check`, `derive_source_taxonomy.py --check` and `repoint_moved_paths.py --check` pass.
+
 ### 2026-11-23: monthly refresh (six admissions, eight re-read entries, verification corrections)
 
 ```
