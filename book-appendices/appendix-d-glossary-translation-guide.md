@@ -286,7 +286,7 @@ After building vocabulary, you face concrete decisions: which table format, whic
 
 1. **Table Format (Iceberg vs. Delta Lake)**: Determines query engine flexibility, metadata scalability, vendor lock-in risk, CDC maturity. Most security teams: **Apache Iceberg** (vendor-neutral, multi-engine support) unless Databricks-committed (then Delta Lake).
 
-2. **Catalog Selection (Unity, Polaris, Nessie, Gravitino)**: Your governance enforcement point, determining row-level security capability, rollback options, and catalog federation. Greenfield security teams: **Polaris** (vendor-neutral, table-level security) unless you need fine-grained access (Unity) or Git workflows (Nessie) or managing multiple catalog types (Gravitino).
+2. **Catalog Selection (Unity, Polaris, Nessie, Gravitino)**: Your enforcement point for table-level access, which most catalogs grant through vended credentials, and the choice that sets your rollback options and catalog federation. It does not settle row-level security on its own: row and column rules still live in each query engine until engines enforce the row filters and column masks the Iceberg REST spec added (Chapter 6, §6.3). Greenfield security teams: **Polaris** (vendor-neutral, table-level security) unless you need fine-grained access (Unity) or Git workflows (Nessie) or managing multiple catalog types (Gravitino).
 
 3. **Transformation Tools (dbt for Security)**: SQL transformations for OCSF normalization, enrichment, detection rules. Security teams standardize on **dbt** (SQL-based, testing framework, version control, documentation auto-generation).
 
