@@ -24,7 +24,7 @@ Three cycles run at different speeds, because the bibliography, the hypotheses a
 
 | Measure | Value | Basis |
 |---|---|---|
-| Evidence Level A | 23.0% live (64/278 tiered, recounted 2026-12-06) | Derived by `scripts/count_reconcile.py`. Reported as a description since the target was retired on 2026-08-19 (`METHODOLOGY.md` §8.1a); the 2026-08-19 audit checked all 229 tiered entries (96 from Level A downward, of which 57 moved, then the resulting 190 B and C entries upward) and found nothing under-tiered |
+| Evidence Level A | 22.9% live (64/280 tiered, recounted 2026-12-06) | Derived by `scripts/count_reconcile.py`. Reported as a description since the target was retired on 2026-08-19 (`METHODOLOGY.md` §8.1a); the 2026-08-19 audit checked all 229 tiered entries (96 from Level A downward, of which 57 moved, then the resulting 190 B and C entries upward) and found nothing under-tiered |
 | Sources older than 12 months | 132 of 274 dated entries (48.2%) by publication year, 2026-11-23; the checker reads 103 (37.6%) | The freshness rule in `scripts/weekly_health_check.py` takes the newest year anywhere on the Date line (before 2025 counts as old), so check and verification dates written into Date-line notes make entries read as recent; 29 entries differ for that reason (see the November 2026 entry). With those notes ignored the count was 142 (51.8%) before the stale-source review and is 132 after it; the checker read 123 of 274 (44.9%) before the review, 123 of 268 (45.9%) before the six November additions, and 91 in July 2026. Over the 40% escalation line |
 | Hours per update | logged per entry below | `scripts/automation_dashboard.py` averages the latest month |
 

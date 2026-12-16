@@ -1,0 +1,13 @@
+{
+ "note": "Seventeenth dated taxonomy input: two entries added from the owner's LinkedIn intake of 2026-12-12 under MASTER-BIBLIOGRAPHY.md section 'Intake Additions (2026-12-12)'. 'Mapping the Dark Forest' is a vendor research report published as a PDF by TrendAI Research (analyst_or_industry_report, Tier C with vendor bias flagged in the entry). 'This Week in Open Lakehouse' is a community newsletter roundup seen as a LinkedIn share (practitioner_talk_or_personal_blog, Tier C; four of its five items carry their primaries' Tier B inside the entry). Each verified as its Validation Status line records. Earlier records stay frozen per the never-retro-edit convention.",
+ "entries": [
+  {
+   "title": "Mapping the Dark Forest: A Cross-Framework Analysis of Agentic Offensive Frameworks (TrendAI Research, 2026)",
+   "category": "analyst_or_industry_report"
+  },
+  {
+   "title": "This Week in Open Lakehouse (Open Lakehouse + AI roundup, shared on LinkedIn by Lisa N. Cao, 2026)",
+   "category": "practitioner_talk_or_personal_blog"
+  }
+ ]
+}
