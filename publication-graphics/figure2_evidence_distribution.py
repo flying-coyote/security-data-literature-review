@@ -42,8 +42,8 @@ plt.rcParams['figure.dpi'] = 300
 # Recounted 2026-12-06 after the December refresh's one addition (DuckLake 1.1, B): 280 blocks /
 # 278 tiered / 2 stubs, A 64 / B 174 / C 40. The PNG was not re-rendered in that pass.
 TALLY_DATE = '2026-12-06'
-TIERED_TOTAL = 278
-TALLY = {'A': 64, 'B': 174, 'C': 40}
+TIERED_TOTAL = 280
+TALLY = {'A': 64, 'B': 174, 'C': 42}
 
 COLORS = {'A': '#1B5E20', 'B': '#388E3C', 'C': '#F57C00'}
 DESCRIPTIONS = {

@@ -22,9 +22,9 @@ Whichever route a source takes, it gets an Evidence Level under the rules below,
 
 These lines are checked in CI on every push and, when this file is staged, by the pre-commit gate, using `scripts/count_reconcile.py`, which derives them from [MASTER-BIBLIOGRAPHY.md](MASTER-BIBLIOGRAPHY.md) and fails if any surface disagrees.
 
-- **280 sources catalogued** (278 tiered + 2 documented stubs; 23.0% Evidence Level A, live 2026-12-06 — 64/278)
-- **Evidence Level A: 23.0%** (64 of 278 tiered sources)
-- Evidence Level B: 174 of 278 · Evidence Level C: 40 of 278 (across 280 `#### ` blocks incl. 2 documented stubs)
+- **282 sources catalogued** (280 tiered + 2 documented stubs; 22.9% Evidence Level A, live 2026-12-06 — 64/280)
+- **Evidence Level A: 22.9%** (64 of 280 tiered sources)
+- Evidence Level B: 174 of 280 · Evidence Level C: 42 of 280 (across 282 `#### ` blocks incl. 2 documented stubs)
 
 The Level-A share describes where the evidence in this field lives, and it is not a target. Much of what is known about running security data platforms at scale is in production writeups and practitioner talks rather than peer-reviewed papers, so an honest corpus sits mostly at Level B, and the earlier share targets were retired for that reason (METHODOLOGY §8.1a).
 
@@ -103,7 +103,7 @@ A new surface that states a gated count needs one entry in the ALLOWLIST in `scr
 | Path | What it holds |
 |------|---------------|
 | [PUBLICATION-MANUSCRIPT.md](PUBLICATION-MANUSCRIPT.md) | The paper, with its embedded references and appendices |
-| [MASTER-BIBLIOGRAPHY.md](MASTER-BIBLIOGRAPHY.md) | 280 catalogued sources (278 tiered), 23.0% Evidence Level A (live, 64/278), each with its tier, cited numbers and validation status |
+| [MASTER-BIBLIOGRAPHY.md](MASTER-BIBLIOGRAPHY.md) | 282 catalogued sources (280 tiered), 22.9% Evidence Level A (live, 64/280), each with its tier, cited numbers and validation status |
 | [METHODOLOGY.md](METHODOLOGY.md) | Search strategy, appraisal, the tier definitions (§3.1) and the hypothesis method |
 | [RESEARCH-JOURNAL.md](RESEARCH-JOURNAL.md) | Per-claim verification verdicts |
 | [CHANGELOG.md](CHANGELOG.md) | Every revision, for citation stability |

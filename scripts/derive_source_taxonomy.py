@@ -89,6 +89,9 @@ ADDED_1108_HARNESS = REPO_ROOT / "methods" / "added-2026-11-08-harness-benchmark
 ADDED_1123_REFRESH = REPO_ROOT / "methods" / "added-2026-11-23.json"
 # Sixteenth dated input (2026-12-06, monthly refresh): the DuckLake 1.1 release post.
 ADDED_1206_REFRESH = REPO_ROOT / "methods" / "added-2026-12-06.json"
+# Seventeenth dated input (2026-12-12, owner intake): TrendAI "Mapping the Dark Forest" and the
+# Open Lakehouse weekly roundup.
+ADDED_1212_INTAKE = REPO_ROOT / "methods" / "added-2026-12-12.json"
 # Records whose 'moves' list is applied after every additive record above.
 MOVE_RECORDS = [RETIER_PREPRINT_1107]
 OUT = REPO_ROOT / "methods" / "source-taxonomy.json"
@@ -174,6 +177,10 @@ def load_counts():
 
     if ADDED_1206_REFRESH.exists():
         for entry in json.loads(ADDED_1206_REFRESH.read_text(encoding="utf-8"))["entries"]:
+            counts[entry["category"]] += 1
+
+    if ADDED_1212_INTAKE.exists():
+        for entry in json.loads(ADDED_1212_INTAKE.read_text(encoding="utf-8"))["entries"]:
             counts[entry["category"]] += 1
 
     # Dated reclassifications: each move takes one entry out of 'from' and into 'to'.

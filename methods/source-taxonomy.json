@@ -1,33 +1,33 @@
 {
   "derived_by": "scripts/derive_source_taxonomy.py",
-  "total_entries": 280,
+  "total_entries": 282,
   "peer_reviewed": 77,
-  "peer_reviewed_percent": 27.5,
+  "peer_reviewed_percent": 27.3,
   "added_by_incorporation_pass": 26,
   "categories": [
     {
       "category": "academic_peer_reviewed",
       "label": "Peer-reviewed\nacademic",
       "count": 77,
-      "percent": 27.5
+      "percent": 27.3
     },
     {
       "category": "vendor_engineering_blog_or_product_docs",
       "label": "Vendor blogs /\nproduct docs",
       "count": 69,
-      "percent": 24.6
+      "percent": 24.5
     },
     {
       "category": "open_source_project_docs_or_repo",
       "label": "Open-source\nproject docs",
       "count": 40,
-      "percent": 14.3
+      "percent": 14.2
     },
     {
       "category": "practitioner_talk_or_personal_blog",
       "label": "Practitioner talks /\npersonal blogs",
-      "count": 26,
-      "percent": 9.3
+      "count": 27,
+      "percent": 9.6
     },
     {
       "category": "standards_frameworks_government",
@@ -44,8 +44,8 @@
     {
       "category": "analyst_or_industry_report",
       "label": "Analyst /\nindustry reports",
-      "count": 17,
-      "percent": 6.1
+      "count": 18,
+      "percent": 6.4
     },
     {
       "category": "book",
@@ -78,5 +78,5 @@
       "percent": 0.7
     }
   ],
-  "note": "Composed from the retro-run classification of the pre-existing corpus plus the studies added by the incorporation pass. Percentages are of all 280 catalogued blocks, which includes the two documented stubs the tier counts exclude, so this denominator is the block count and not the tiered count."
+  "note": "Composed from the retro-run classification of the pre-existing corpus plus the studies added by the incorporation pass. Percentages are of all 282 catalogued blocks, which includes the two documented stubs the tier counts exclude, so this denominator is the block count and not the tiered count."
 }
