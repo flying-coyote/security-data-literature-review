@@ -9,6 +9,20 @@ and this project adheres to semantic versioning for documentation releases.
 
 ## [Unreleased]
 
+### 2026-12-23: appendix corrections from the writing review (quick fixes)
+
+```
+Counter 1 (hypotheses assessed, manuscript 3.7): 9  [Strongly Validated=1, High Confidence=2, Moderate=2, Preliminary=4]
+Counter 2 (bibliography tiers): 282 blocks / 280 tiered / 2 stubs; A=64 B=174 C=42; Level-A 22.9%
+```
+
+- **Appendix H.4.4, shipped Tenzir mapping.** The paragraph now states the re-scored reading from the lab's `ocsf-1.9-rescore` (Tenzir 6.0.0, library `671e049`: field fidelity 100%, strict value fidelity 93.24% because `time` is a string, activity agreement 83.30% with the difference confined to S0). The withdrawn 17% and 80% figures no longer appear in the body; the correction block after it is shortened to a note on what the earlier version said and why it was withdrawn, and the "Corrected 2026-11-17" marker above the paragraph is removed.
+- **Appendix I.5.5.** The pointer to Appendix H no longer says the shipped mapping classifies the activity wrong on most records; it names the `time` type-contract gap that stands after the erratum.
+- **Appendix G.** The recommendation under the rating table no longer says to prioritize vendors rated A or B, because those letters can rate the visibility of a vendor's price list as well as its capability evidence. It now says to check which half of a rating a row rests on.
+- **Appendix L.7.3.** The current OCSF release is v1.10.0 (released 2026-11-20, as of 2026-11-24), matching Appendices B to E, H and J; it said v1.9.0.
+- **Not changed, owed.** The DuckDB Lambda cost is about $5 a month in I.5.2 and $5,000 a month in I.6.3 and L.7.2. The appendices' own inputs do not settle which is right, so both stand until the inputs are re-derived.
+- **Checks.** `count_reconcile.py` (all 79 surfaces agree; no count surface was touched).
+
 ### 2026-12-06: monthly refresh (one admission, five currency notes)
 
 ```
