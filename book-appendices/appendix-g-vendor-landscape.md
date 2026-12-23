@@ -213,7 +213,7 @@ Evidence quality ratings indicate the validation level for each vendor's capabil
 | **C** | Community-validated | Blog posts, conference talks, GitHub adoption metrics |
 | **D** | Vendor-claimed | Marketing materials or documentation only; requires independent validation |
 
-**Recommendation**: For production deployments, prioritize vendors with A or B evidence ratings. Vendors rated C or D may still be excellent choices but require additional due diligence.
+**Recommendation**: Read these letters as a guide to how far each row's figures can be checked. A row can rate A because its prices sit on a public rate card while its capability evidence is the vendor's own, and those rows show the split in their Evidence cell. Before a production deployment, check which half of a rating a row rests on, and run your own due diligence on any capability claim that rests on vendor material, whatever its letter.
 
 ---
 
