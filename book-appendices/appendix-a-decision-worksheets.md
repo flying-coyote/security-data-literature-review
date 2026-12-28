@@ -719,9 +719,9 @@ Traditional SIEM pricing breaks at petabyte scale. For 7-year compliance retenti
 - **2 TB/day**: $1.24M-$1.74M/year (SIEM cost-prohibitive)
 - **10 TB/day**: $6.2M-$8.7M/year (SIEM infeasible)
 
-**Published-list anchor (UK G-Cloud 14).** These bands are grounded in Splunk's public-sector framework pricing. The G-Cloud 14 EMEA distributor schedule (April 2024) lists Splunk Cloud platform ingest on a declining per-GB/day curve, from $2,049/GB/day/year at 5-9 GB/day down to $793.50 at the 2,000-4,999 GB/day band (2 TB/day) and $764.75 above 5,000 GB/day, with the self-hosted Enterprise term license on a parallel curve ($598/GB/day/year at 2 TB/day). Splunk Enterprise Security, the correlation and detection-content layer an actual SOC runs, is a separate per-GB/day subscription on top, adding $448.50/GB/day/year at the 2 TB/day band, so two rates matter and they differ by roughly 2×. The platform-only schema-on-read baseline is $598-794/GB/day/year of published list at 2 TB/day, which after the 30-50% enterprise discounting that large multi-year Splunk contracts carry is the $300-400/GB/day/year this model uses, so the $600K above is the discounted-platform floor. The full SOC stack, platform plus Enterprise Security, lists near $1,240/GB/day/year, or roughly $620-870 once discounted, and that is the rate the worked MOAR-variant examples price.
+**Published-list anchor (UK G-Cloud 14).** These bands are grounded in Splunk's public-sector framework pricing. The G-Cloud 14 EMEA distributor schedule (April 2024) lists Splunk Cloud platform ingest on a declining per-GB/day curve, from $2,049/GB/day/year at 5-9 GB/day down to $793.50 at the 2,000-4,999 GB/day band (2 TB/day) and $764.75 above 5,000 GB/day, with the self-hosted Enterprise term license on a parallel curve ($598/GB/day/year at 2 TB/day). Splunk Enterprise Security, the correlation and detection-content layer an actual SOC runs, is a separate per-GB/day subscription on top, adding $448.50/GB/day/year at the 2 TB/day band, so two rates matter and they differ by roughly 2×. The platform-only schema-on-read baseline is $598-794/GB/day/year of published list at 2 TB/day, which after the 30-50% enterprise discounting that large multi-year Splunk contracts carry is the $300-400/GB/day/year that Step 2's base calculation and Step 4 use, so the $600K above is the discounted-platform floor. The full SOC stack, platform plus Enterprise Security, lists near $1,240/GB/day/year, or roughly $620-870 once discounted, and that is the rate the worked MOAR-variant examples price.
 
-Marcus's modeled $12M SIEM-expansion figure sits at his full 12 TB/day: Cloud platform ($764.75) plus Enterprise Security ($431.25) at the 5,000+ GB/day band is $1,196/GB/day/year, so 12,000 GB/day is about $14.35M of published list, which the multi-year enterprise discounting described above (the Metropolitan Police locked 10%, and larger multi-year commitments run deeper) brings down to the roughly $12M modeled. The Metropolitan Police's Splunk SaaS deal is a named instance of the discounting at work (GLA decision PCD 1331, signed 2022-11-23, published 2023-09-27; URL in Sources): the Directorate of Professional Standards bought Splunk through reseller CDW for £780K in 2022/23 plus £1.774M ongoing over five years, and the PCD records verbatim that "Splunk have offered a special offer to the MPS, including an overall 10% discount when signing upfront for a 5 year Splunk SaaS solution" against dollar-denominated list prices. The rate this cost model uses is therefore the conservative floor, platform-only and deeply discounted, sitting beneath a published curve whose full-stack list runs three to four times higher.
+Marcus's modeled $12M SIEM-expansion figure sits at his full 12 TB/day: Cloud platform ($764.75) plus Enterprise Security ($431.25) at the 5,000+ GB/day band is $1,196/GB/day/year, so 12,000 GB/day is about $14.35M of published list, which the multi-year enterprise discounting described above (the Metropolitan Police locked 10%, and larger multi-year commitments run deeper) brings down to the roughly $12M modeled. The Metropolitan Police's Splunk SaaS deal is a named instance of the discounting at work (GLA decision PCD 1331, signed 2022-11-23, published 2023-09-27; URL in Sources): the Directorate of Professional Standards bought Splunk through reseller CDW for £780K in 2022/23 plus £1.774M ongoing over five years, and the PCD records verbatim that "Splunk have offered a special offer to the MPS, including an overall 10% discount when signing upfront for a 5 year Splunk SaaS solution" against dollar-denominated list prices. The rate Step 4 uses is therefore a floor, platform-only and deeply discounted, sitting beneath a published curve whose full-stack list runs three to four times higher, while Steps 3 and 6 start from that full-stack list and show the discount as a sensitivity.
 
 ---
 
@@ -775,11 +775,18 @@ Pipeline (Tenzir):
 Real-Time Alerting (ClickHouse hot tier):
 - $3K-$8K/month = $36K-$96K/year
 
-TOTAL: $264K + $30K + $105K (midpoint) + $66K (midpoint) = $465K/year
+PLATFORM SUBTOTAL (excludes people): $264K + $30K + $105K (midpoint) + $66K (midpoint) = $465K/year
+
+People (run team, $150K-$180K per data engineer per year):
+- Self-run: 3-5 engineers = $450K-$900K/year, midpoint $660K (4 × $165K)
+- Cloud-managed: 1-2 engineers = $150K-$360K/year, midpoint $247.5K (1.5 × $165K)
+
+TOTAL, self-run: $465K + $660K = $1.125M/year
+TOTAL, cloud-managed: $515K (midpoint of the Step 5 platform band) + $247.5K = $762.5K/year
 ```
 
-**Savings vs. schema-on-read SIEM**: $684K - $465K = **$219K/year (32% savings)** (model-derived: both sides are computed from the rate assumptions above, not a measured invoice comparison)
-**Savings vs. Sentinel**: ~$3.7M-$6.9M - $465K ≈ **$3.2M-$6.4M/year (88-93% savings)**
+**Savings vs. schema-on-read SIEM at list**: $2.484M - $1.125M = **$1.359M/year (55% savings)** self-run, against Splunk Cloud plus Enterprise Security at the G-Cloud 14 list rates in Step 2 ($793.50 + $448.50 per GB/day/year × 2,000 GB/day). Against the discounted platform-only floor of $684K, which carries no Enterprise Security, the self-run total is $441K a year higher than the SIEM and there is no payback (model-derived: both sides are computed from the rate assumptions above, not a measured invoice comparison)
+**Savings vs. Sentinel**: ~$3.7M-$6.9M - $1.125M ≈ **$2.6M-$5.8M/year (70-84% savings)**, self-run with people
 
 Savings increase with data volume and retention period because storage is a marginal cost in MOAR but a fixed license cost in SIEM.
 
@@ -814,8 +821,8 @@ Pipeline (Cribl Stream):
 TOTAL HYBRID: $60K (SIEM) + $243.6K (Lake) + $310K (Pipeline) = ~$613.6K/year
 ```
 
-**Savings vs. Full SIEM**: $684K - $613.6K = **~$70K/year (10% savings)**, and it solves the 7-year retention gap
-**Savings vs. Sentinel**: ~$3.7M-$6.9M - $613.6K ≈ **$3.1M-$6.3M/year (83-91% savings)**
+**Savings vs. Full SIEM (platform cost only)**: $684K - $613.6K = **~$70K/year (10% savings)**, and it solves the 7-year retention gap. Adding 1-2 data engineers (midpoint $247.5K) brings the hybrid to about $861K, which is about $177K a year more than the $684K floor, and about 31-51% under the $1.24M-$1.74M full-stack band in Step 5
+**Savings vs. Sentinel**: ~$3.7M-$6.9M - $613.6K ≈ **$3.1M-$6.3M/year (83-91% savings)** on platform cost, or about $2.8M-$6.0M (77-88%) with the 1-2 engineers added
 
 **When Hybrid Makes Sense**:
 - Existing SIEM investment (sunk cost, but trained team)
@@ -835,15 +842,18 @@ The dollar bands in this table are outputs of the cost models in Steps 2-4, not 
 |-----------------------|------------|----------|-----------|-------------------------|------------------------|
 | **Traditional SIEM (schema-on-read, platform + Enterprise Security)** | $310K-$435K/year | $1.24M-$1.74M/year | $6.2M-$8.7M/year | ✗ Hot only (30-90 days) | 0 data engineers (SOC-managed) |
 | **Traditional SIEM (Sentinel)** | $0.95M-$1.7M/year | $3.7M-$6.9M/year | $19M-$34M/year | ✓ Queryable (slow cold tier) | 0 data engineers (cloud-managed) |
-| **MOAR (OSS)** | $180K-$280K/year | $360K-$534K/year | $548K-$848K/year | ✓ Full query transparency | 3-5 data engineers (self-hosted) |
-| **MOAR (Cloud-Managed)** | $220K-$350K/year | $380K-$650K/year | $950K-$1.5M/year | ✓ Full query transparency | 1-2 data engineers (managed services) |
-| **Hybrid (SIEM + Lake)** | $280K-$450K/year | $500K-$850K/year | $2M-$3.5M/year | ✓ Lake queryable, SIEM hot | 1-2 data engineers + SOC analysts |
+| **MOAR (OSS), platform only** | $180K-$280K/year | $360K-$534K/year | $548K-$848K/year | ✓ Full query transparency | 3-5 data engineers (self-hosted) |
+| **MOAR (OSS), with run team** | $630K-$1.18M/year | $810K-$1.43M/year | $1.0M-$1.75M/year | ✓ Full query transparency | 3-5 data engineers, $450K-$900K/year included |
+| **MOAR (Cloud-Managed), platform only** | $220K-$350K/year | $380K-$650K/year | $950K-$1.5M/year | ✓ Full query transparency | 1-2 data engineers (managed services) |
+| **MOAR (Cloud-Managed), with run team** | $370K-$710K/year | $530K-$1.01M/year | $1.1M-$1.86M/year | ✓ Full query transparency | 1-2 data engineers, $150K-$360K/year included |
+| **Hybrid (SIEM + Lake), platform only** | $280K-$450K/year | $500K-$850K/year | $2M-$3.5M/year | ✓ Lake queryable, SIEM hot | 1-2 data engineers + SOC analysts |
+| **Hybrid (SIEM + Lake), with data engineers** | $430K-$810K/year | $650K-$1.21M/year | $2.15M-$3.86M/year | ✓ Lake queryable, SIEM hot | 1-2 data engineers ($150K-$360K/year included) |
 
-**Which schema-on-read rate this row uses**: the schema-on-read bands above are the discounted full-stack rate from the Step 2 anchor note, $620-870/GB/day/year for platform plus Enterprise Security, while Steps 3, 4 and 6 compare MOAR against the platform-rate floor of $684K/year at 2 TB/day (the $600K of discounted-platform licensing from Step 2 plus the $84K S3 archive that sits on top of it), so the $219K annual savings, the 32% figure, the roughly 10% hybrid saving in Step 4, and the 2.6-year payback are all the conservative case, and running that same $465K MOAR total against this row's $1.24M-$1.74M band puts the modeled saving nearer 62-73% instead.
+**Which schema-on-read rate is used where**: the schema-on-read bands above are the discounted full-stack rate from the Step 2 anchor note, $620-870/GB/day/year for platform plus Enterprise Security. Step 4 compares against the platform-rate floor of $684K/year at 2 TB/day (the $600K of discounted-platform licensing from Step 2 plus the $84K S3 archive that sits on top of it). Steps 3 and 6 start from the full-stack list price of $2.484M and show what a negotiated discount does to the answer, because once the run team is counted the self-run stack at $1.125M costs more than the $684K floor. The people line holds headcount flat across the three volumes, which is a simplification, and SOC analyst salaries are left out on both sides.
 
 **Cold-tier assumption at 10 TB/day**: the 10 TB/day MOAR (OSS) band assumes the 7-year cold tier moves to S3 Glacier Deep Archive (~$0.00099/GB-month) rather than the Glacier Flexible rate Step 3 prices at 2 TB/day, because at 10× the volume the ~25 PB cold accumulation only fits inside the $548K-$848K band at the Deep Archive rate (Glacier Flexible alone would run roughly $92K/month there), so read Step 3's Glacier-Flexible cold line as the 2 TB/day case and this column as its 10 TB/day counterpart, which is what keeps Step 3 and Step 5 consistent.
 
-**Reading the table**: the savings widen as volume grows, because in this model storage is a marginal cost for MOAR but a fixed license cost for the SIEM, and the modeled gap between the schema-on-read full-stack SIEM row and the MOAR (OSS) row is roughly 90-91% at 10 TB/day and 36-42% at 500 GB/day. The 7-year retention requirement is where the traditional SIEM tends to break, since it cannot economically hold petabyte-scale compliance data the way a tiered lake can. Team capacity shifts which row you land on: OSS is the cheapest but assumes 3-5 data engineers, while the cloud-managed option costs roughly 2× more and gets by with 1-2 engineers. The hybrid pattern sits in between: its modeled savings versus a full-volume SIEM are roughly 10% at the 2 TB/day worked example in Step 4, widening at higher volumes against the full-stack bands above, and it solves the retention gap while staying workable for a team with zero or one data engineer.
+**Reading the table**: the savings widen as volume grows, because in this model storage is a marginal cost for MOAR but a fixed license cost for the SIEM, and the modeled gap between the schema-on-read full-stack SIEM row and the MOAR (OSS) row with its run team is roughly 80-84% at 10 TB/day and 18-35% at 2 TB/day, while at 500 GB/day the sign flips and the self-run stack with its team costs more than the SIEM. The 7-year retention requirement is where the traditional SIEM tends to break, since it cannot economically hold petabyte-scale compliance data the way a tiered lake can. Team capacity shifts which row you land on: on platform cost alone OSS is usually the cheaper of the two, but it assumes 3-5 data engineers, and once their salaries are counted the cloud-managed option with 1-2 engineers comes out cheaper at 500 GB/day and 2 TB/day, with the two close to each other at 10 TB/day. The hybrid pattern sits in between: its modeled platform savings versus the discounted platform-only floor are roughly 10% at the 2 TB/day worked example in Step 4 (before engineers), widening at higher volumes against the full-stack bands above, and it solves the retention gap while staying workable for a team with zero or one data engineer.
 
 ---
 
@@ -853,25 +863,40 @@ The dollar bands in this table are outputs of the cost models in Steps 2-4, not 
 - Professional services / consulting: $150K-$500K (depends on complexity, 6-12 months timeline)
 - Staff time (internal): 2-3 FTE × 6 months = 1-1.5 FTE-years × $150K-$180K/year = $150K-$270K loaded cost
 - Training (SOC analysts, SQL workshops): $20K-$50K
-- **Total migration cost**: $320K-$820K (one-time)
+- Schema and content mapping (source schema to the lake's schema, field by field): about one engineer-year, $150K-$180K (a rough estimate, so replace it with your own field and rule counts)
+- Overlap (dual running): 6-12 months, midpoint 9, of the new stack and its run team at $1.125M/year = $563K-$1.125M, midpoint ~$844K. The old SIEM licence is left out because it is paid for those months whether you migrate or not
+- **Total one-time cost**: $1.03M-$2.13M, midpoint ~$1.58M ($570K for the first three lines + $165K mapping + $844K overlap)
 
-**Annual Savings** (2 TB/day example, schema-on-read SIEM → MOAR):
-- Current schema-on-read SIEM cost: $684K/year (hot only, archive gap)
-- MOAR cost: $465K/year (full 7-year retention)
-- **Annual savings**: $219K/year
+The internal staff line is counted as hands on top of the run team. If the same engineers do both jobs, take out its $150K-$270K, which shortens payback at list by about two months.
 
-**Payback Period** (using ~$570K, the midpoint of the $320K-$820K migration range):
-- Migration cost ÷ Annual savings = $570K ÷ $219K ≈ **2.6 years payback** (roughly 1.5 years at the $320K low end, 3.7 years at the $820K high end)
-- After payback, savings compound: the balance of Year 3 past the ~2.6-year mark, then Year 4 = $219K net savings and Year 5 = $219K
-- **5-year TCO savings**: $219K × 5 - $570K ≈ **$525K cumulative** (at the midpoint migration cost)
+**Annual Savings** (2 TB/day example, schema-on-read SIEM → self-run MOAR, after cutover):
+- Current schema-on-read SIEM cost: $2.484M/year (Splunk Cloud plus Enterprise Security at G-Cloud 14 list, Step 2; the $84K S3 archive is left out, which understates the savings slightly)
+- MOAR cost: $1.125M/year ($465K platform + $660K run team, full 7-year retention)
+- **Annual savings**: $1.359M/year
+
+**Payback Period** (from kickoff = overlap months + one-time cost ÷ annual savings):
+- $1.58M ÷ $1.359M ≈ 14 months after cutover, plus the 9-month overlap, ≈ **2 years from kickoff** at list (roughly 1.3 years with the low one-time costs and a 6-month overlap, 2.6 with the high ones and 12 months)
+- If you charge the old licence during the overlap to the migration anyway ($1.86M for 9 months at list), payback moves to about 2.5 years after cutover (about 3.3 from kickoff)
+- **5-year savings from kickoff** (4.25 years of savings after cutover, less the one-time cost): $1.359M × 4.25 - $1.58M ≈ **$4.2M cumulative** at list
+
+**Discount sensitivity** (self-run, 9-month overlap; the discount applies to the whole SIEM licence):
+
+| Negotiated discount off list | SIEM licence | Annual savings | Payback from kickoff | 5-year net |
+|------------------------------|--------------|----------------|----------------------|------------|
+| 0% (list) | $2.48M | $1.36M | about 2 years | $4.2M |
+| 30% | $1.74M | $614K | about 3.3 years | $1.0M |
+| 40% | $1.49M | $365K | about 5 years | about break-even |
+| 50% | $1.24M | $117K | about 14 years | -$1.1M |
+
+Step 2 treats 30-50% as the usual enterprise discount, so the list row is the most favorable case for migrating, and your own quote decides which row you are on. A cloud-managed stack ($762.5K/year including 1-2 engineers, with its overlap priced at that rate) pays back in about 1.5 years from kickoff at list and about 2.5 years at a 40% discount.
 
 **When ROI Justifies Migration**:
-- Payback < 3 years (acceptable for most CFOs)
+- Payback < 3 years from kickoff (acceptable for most CFOs)
 - Compliance gap solved (7-year retention economically feasible)
-- Team capacity available (1-2 engineers minimum, or managed services)
+- Team capacity available (3-5 engineers self-run, or 1-2 with managed services)
 
 **When NOT to Migrate** (stay with incumbent SIEM):
-- Payback > 3 years (savings too small to justify disruption)
+- Payback > 3 years from kickoff (savings too small to justify disruption)
 - Team capacity 0 engineers (no one to operate MOAR)
 - Operational continuity critical (a real-time detection requirement you cannot pause, and no tolerance for migration risk; the SEC threshold used in the Marcus scenario is a premise of that scenario rather than a published rule)
 - See the variants chapter of the handbook (Chapter 6, "What good looks like") for the "When Splunk Wins" case where staying with the incumbent is the valid approach
@@ -884,9 +909,11 @@ The dollar bands in this table are outputs of the cost models in Steps 2-4, not 
 
 **MOAR Hidden Costs**:
 1. **Staff learning curve**: 2-day SQL workshop for SOC analysts ($5K-$15K training budget)
-2. **Data engineering hiring**: $150K-$180K/year per engineer (if team capacity insufficient)
+2. **Data engineering hiring**: $150K-$180K/year per engineer (Step 3 counts 3-5 for self-run and 1-2 for cloud-managed)
 3. **Table maintenance**: Spark cluster for compaction, snapshot expiration ($3K-$8K/month ongoing)
 4. **Monitoring/observability**: Query performance metrics, cost tracking tools ($2K-$5K/month)
+5. **Schema and content mapping**: about one engineer-year, $150K-$180K one-time (rough estimate)
+6. **Dual running**: 6-12 months of the new stack and its team beside the old SIEM (Step 6)
 
 **SIEM Hidden Costs** (rarely appear in initial vendor quotes):
 1. **Professional services**: Annual health checks, tuning, optimization ($50K-$150K/year)
@@ -925,6 +952,7 @@ Storage Cold: (Daily GB × 365 × Cold Years) × $0.0036/GB/month × 12 = $_____
 Query Engine: (Choose Athena $30K-$180K or Trino $96K-$240K or Dremio $120K-$300K) = $__________
 Pipeline: (See the pipeline cost bands above for Cribl/Tenzir/OSS costs at your volume) = $__________
 Real-Time Alerting: (Optional ClickHouse $36K-$96K or skip) = $__________
+People: (Data engineers, 3-5 self-run or 1-2 managed) × $150K-$180K = $__________
 
 TOTAL MOAR = $__________/year
 ```
@@ -934,19 +962,23 @@ TOTAL MOAR = $__________/year
 Annual Savings = Current SIEM Cost - MOAR Cost = $__________/year
 Savings Percentage = (Savings ÷ Current Cost) × 100 = __________%
 
-Migration Cost (one-time) = $__________
-Payback Period = Migration Cost ÷ Annual Savings = __________ years
+Migration Cost (services, staff time, training) = $__________
+Mapping Cost (about one engineer-year) = $__________
+Overlap Months = __________ (typical 6-12)
+Overlap Cost = TOTAL MOAR × Overlap Months ÷ 12 = $__________
+One-Time Cost = Migration + Mapping + Overlap = $__________
+Payback Period (from kickoff) = (Overlap Months ÷ 12) + (One-Time Cost ÷ Annual Savings) = __________ years (if Annual Savings is zero or negative, there is no payback)
 
 5-Year TCO Comparison:
 - SIEM 5-year cost: Current Annual × 5 = $__________
-- MOAR 5-year cost: (MOAR Annual × 5) + Migration = $__________
+- MOAR 5-year cost: (Current Annual × Overlap Months ÷ 12) + (MOAR Annual × (5 - Overlap Months ÷ 12)) + One-Time Cost = $__________
 - 5-Year Savings: SIEM 5-year - MOAR 5-year = $__________
 ```
 
 **Decision Threshold**:
-- ✓ **Proceed if**: Payback < 3 years AND 5-year savings > $500K AND team capacity ≥ 1 engineer
-- ⚠ **Evaluate hybrid if**: Team capacity = 0 engineers OR payback 3-4 years OR migration risk high
-- ✗ **Stay with SIEM if**: Payback > 4 years OR team capacity = 0 AND budget < $500K for managed services
+- ✓ **Proceed if**: Payback < 3 years from kickoff AND 5-year savings > $500K AND team capacity ≥ 1 engineer (cloud-managed; self-run assumes 3-5)
+- ⚠ **Evaluate hybrid if**: Team capacity = 0 engineers OR payback 3-4 years from kickoff OR migration risk high
+- ✗ **Stay with SIEM if**: Payback > 4 years from kickoff OR team capacity = 0 AND budget < $500K for managed services
 
 ---
 
@@ -963,7 +995,7 @@ Payback Period = Migration Cost ÷ Annual Savings = __________ years
 - Metropolitan Police Splunk SaaS discounting: GLA decision PCD 1331, www.london.gov.uk/pcd-1331-dps-connect-audit-splunk-saas-bjp-extremis, signed 2022-11-23 and published 2023-09-27 (the publication year corrected 2026-07-10 from "2024")
 - AWS S3 pricing: aws.amazon.com/s3/pricing
 - AWS Athena pricing: aws.amazon.com/athena/pricing
-- TCO calculation based on AWS S3 pricing (2025) and schema-on-read SIEM list pricing (30-50% enterprise discount applied); the resulting reduction vs SIEM at 10 TB/day scale is a model-derived output of the Steps 2-5 comparison (large, in the high-double-digit percent range; see the Step 5 table and reading note for the band), not a measured invoice-to-invoice result
+- TCO calculation based on AWS S3 pricing (2025) and schema-on-read SIEM list pricing (30-50% enterprise discount applied in Steps 2 and 4 and the Step 5 SIEM row; Steps 3 and 6 start from list and show discounts as a sensitivity); the resulting reduction vs SIEM at 10 TB/day scale is a model-derived output of the Steps 2-5 comparison (large, in the high-double-digit percent range; see the Step 5 table and reading note for the band), not a measured invoice-to-invoice result
 
 ---
 

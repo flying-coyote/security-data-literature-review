@@ -9,6 +9,13 @@ and this project adheres to semantic versioning for documentation releases.
 
 ## [Unreleased]
 
+### 2026-12-28: Worksheet A.6 counts the run team, mapping and dual running
+
+- A.6 Steps 3, 5 and 6 now include the data engineers who run the stack ($150K-$180K each; 3-5 self-run, 1-2 cloud-managed), a schema-mapping line (about one engineer-year, a rough estimate) and 6-12 months of dual running.
+- Step 6 now starts from Splunk Cloud plus Enterprise Security at G-Cloud 14 list ($2.484M/year at 2 TB/day) and shows negotiated discounts as a sensitivity table. Self-run payback is about 2 years from kickoff at list and about 5 years at 40% off. This replaces the earlier $219K/year saving, 32% and 2.6-year payback, which priced no staff.
+- Against the discounted platform-only floor ($684K/year) the self-run stack with its team does not pay back; at 500 GB/day it costs more than the SIEM; cloud-managed is now cheaper than self-run at 500 GB/day and 2 TB/day.
+- Appendix D's cost line updated to match. Appendix C's illustrative paybacks are not yet re-derived.
+
 ### 2026-12-23: appendix corrections from the writing review (quick fixes)
 
 ```
