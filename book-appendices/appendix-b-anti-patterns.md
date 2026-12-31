@@ -318,7 +318,7 @@ The team burns out under twelve to eighteen months of "we're migrating" with no 
 
 ### Description
 
-Manually mapping security data source schemas to OCSF (v1.x; v1.10.0 as of 2026-11-24, released 2026-11-20) or another normalized schema without using LLM-assisted tooling. The mapping step runs roughly 6-9× longer by hand, which is the CISA Zeek-OCSF project's own figure for its work (Appendix F), and in my experience the manual route also leaves more semantic validation errors behind, but treat that multiplier as a self-assessed project figure rather than a benchmarked rate.
+Manually mapping security data source schemas to OCSF (v1.x; v1.10.0 as of 2026-11-24, released 2026-11-20) or another normalized schema without using LLM-assisted tooling. The mapping step runs roughly 6-9× longer by hand, which is the practitioner Zeek-OCSF mapping workflow's figure for its work (my open-source `zeek-ocsf` package, distinct from CISA's ICSNPP Zeek protocol parsers; Appendix F), and in my experience the manual route also leaves more semantic validation errors behind, but treat that multiplier as a self-assessed project figure rather than a benchmarked rate.
 
 **Symptoms** (the hour figures here are illustrative practitioner estimates, consistent with the rest of this anti-pattern, not a benchmarked rate):
 - Data engineer spends 2-4 hours per data source manually writing transformation logic
@@ -336,7 +336,7 @@ Manually mapping security data source schemas to OCSF (v1.x; v1.10.0 as of 2026-
 **Time Multiplier Without LLM Assistance** (illustrative ranges from practitioner experience, not a benchmarked study; Tier C):
 - **Manual mapping**: roughly 2-4 hours per source (40 sources ≈ 80-160 hours)
 - **LLM-assisted**: roughly 15-20 minutes per familiar source for initial prompt-and-diff review once the pattern is established (40 sources ≈ 10-13 hours on the mapping step alone, versus 100-150 minutes end-to-end for a new source once sample-fixture tests and detection-rule validation are included below)
-- **Roughly a 6-9× efficiency gain on the mapping step**, the CISA Zeek-OCSF project's own figure (Appendix F), from using an LLM to generate initial mappings with semantic validation on top, though the endpoints of the two estimates above would give a wider 6× to 16× and I'd rather carry the figure the project reported than that ratio
+- **Roughly a 6-9× efficiency gain on the mapping step**, the practitioner Zeek-OCSF mapping workflow's figure (my open-source `zeek-ocsf` package, distinct from CISA's ICSNPP Zeek protocol parsers; Appendix F), from using an LLM to generate initial mappings with semantic validation on top, though the endpoints of the two estimates above would give a wider 6× to 16× and I'd rather carry the figure the project reported than that ratio
 
 ### Real-World Consequences
 

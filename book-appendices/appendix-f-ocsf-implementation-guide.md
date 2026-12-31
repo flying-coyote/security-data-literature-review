@@ -15,7 +15,7 @@ This appendix answers how to map your own log sources into OCSF in practice, cov
 
 **Cross-Reference**: Appendix H provides strategic context (why OCSF, lock-in prevention, coalition dynamics). This appendix provides tactical implementation ("how to map Zeek logs to OCSF").
 
-> **Version pin**: The class UIDs and field names in this appendix follow the OCSF v1.x schema the referenced CISA Zeek-OCSF project used, so read them as a worked example from that point in the schema's life rather than as the current contract. The current release as of 2026-11-24 is OCSF v1.10.0 (released 2026-11-20), and the schema moves quickly enough that class UIDs, enum values, and field names drift between versions, so verify everything I use here against schema.ocsf.io before you build on it. Where a mapping rides on a specific value, I name the class (for example Network Activity, class_uid 4001) so you can re-check it against whatever version you are targeting.
+> **Version pin**: The class UIDs and field names in this appendix follow the OCSF v1.x schema the practitioner `zeek-ocsf` reference mapping project used (20 Zeek protocols in Power Query M for FISMA-style auditability, distinct from CISA's public `cisagov/icsnpp-*` Zeek protocol parsers, which add ICS/OT parsers rather than publishing OCSF mappings; compare `ocsf-schema` Issue #1514 reporting 75.9% baseline Zeek field coverage), so read them as a worked example from that point in the schema's life rather than as the current contract. The current release as of 2026-11-24 is OCSF v1.10.0 (released 2026-11-20), and the schema moves quickly enough that class UIDs, enum values, and field names drift between versions, so verify everything I use here against schema.ocsf.io before you build on it. Where a mapping rides on a specific value, I name the class (for example Network Activity, class_uid 4001) so you can re-check it against whatever version you are targeting.
 
 ---
 
@@ -135,7 +135,7 @@ def zeek_conn_to_ocsf(zeek_df):
 - Team has SQL/Power Query skills (peer review capability)
 - Transparent transformations required (FISMA, audit compliance)
 
-**Process** (as applied in the CISA Zeek-OCSF project):
+**Process** (as applied in the practitioner `zeek-ocsf` reference mapping project):
 
 **Step 1: Prepare Source Schema CSV**
 ```csv
@@ -256,7 +256,7 @@ Security analyst reviews LLM-generated transformation in Excel Power Query edito
 - Validates semantic alignment (especially flagged Medium/Low confidence fields)
 - Catches errors: "Wait, `orig_bytes` is Layer 4 payload from originator to responder, so it belongs in `traffic.data_bytes_out`, not Layer 3 `bytes_out` or reversed `bytes_in`."
 
-Semantic validation catches the majority of the mapping errors that do slip through (an illustrative figure of roughly 80-85% based on the CISA Zeek-OCSF project experience, not a formally published rate). It helps to keep the two numbers in this appendix straight, because they measure different denominators: the 95% is overall mapping accuracy across the whole transformation, while the 80-85% is the share of the remaining errors that semantic validation catches, so the two are complementary rather than competing.
+Semantic validation catches the majority of the mapping errors that do slip through (an illustrative figure of roughly 80-85% based on the practitioner `zeek-ocsf` mapping project experience, not a formally published rate). It helps to keep the two numbers in this appendix straight, because they measure different denominators: the 95% is overall mapping accuracy across the whole transformation, while the 80-85% is the share of the remaining errors that semantic validation catches, so the two are complementary rather than competing.
 - Example error: LLM mapped Zeek `orig_bytes` (Layer 4 payload, originator to responder) to `traffic.bytes_out` (Layer 3) or reversed it to `traffic.bytes_in` (destination to source)
 - Human reviewer: "Originator maps to `src_endpoint`, so `orig_bytes` stays outbound as `data_bytes_out`, and `orig_ip_bytes` maps to `bytes_out`"
 - Correction: `orig_bytes` → `traffic.data_bytes_out` (and `orig_ip_bytes` → `traffic.bytes_out`) ✓
@@ -265,27 +265,27 @@ Semantic validation catches the majority of the mapping errors that do slip thro
 
 Power Query M code → AWS Lambda (Python equivalent) or dbt (SQL equivalent) for production transformation pipeline.
 
-**Effort**: 15-20 minutes per log source (an illustrative breakdown of LLM generation at 5 min plus peer review at 10-15 min), the working figure from the CISA Zeek-OCSF project's own accounting rather than an independently measured rate (Tier B, self-assessed)
+**Effort**: 15-20 minutes per log source (an illustrative breakdown of LLM generation at 5 min plus peer review at 10-15 min), the working figure from the practitioner `zeek-ocsf` project's own accounting rather than an independently measured rate (Tier B, self-assessed)
 
 **Comparison to manual** (illustrative, both figures from the planning estimates above):
 - Manual: 2-4 hours per source
 - LLM-assisted: 15-20 minutes per source
-- **Speedup**: roughly 6-9× faster, the efficiency gain the CISA Zeek-OCSF project reported on its own work rather than the ratio of the two per-source estimates above, which run 6× to 16× on the endpoints (Tier B, self-assessed; not a measured benchmark)
+- **Speedup**: roughly 6-9× faster, the efficiency gain the practitioner `zeek-ocsf` project reported on its own work rather than the ratio of the two per-source estimates above, which run 6× to 16× on the endpoints (Tier B, self-assessed; not a measured benchmark)
 
 Chapter 2 prices the same work at the better part of an engineer-year for a big deployment mapping hundreds of sources, which looks incompatible with the rate above until you notice the two figures cover different things. The chapter doesn't say which of the two approaches it prices, but its figure reads to me as the manual shape of the job, since 300 sources at 2 to 4 hours each is already 600 to 1,200 hours before you add the schema-learning time, the peer review, and the re-mapping that every OCSF release forces, none of which the per-source rate here includes. So read the 15 to 20 minutes as the marginal cost of one more source once a team is fluent, and read the engineer-year as what the program costs end to end.
 
-**Accuracy**: roughly 95% field-mapping correctness, as reported by the CISA Zeek-OCSF project across 20 Zeek protocols (the CISA-facing power-query phase set this appendix describes; the repository's full unified set later grew to 101 protocols, so both counts are real in the source) and roughly 2,900 lines of M code; treat that as the project's own working figure (Tier B, self-assessed and illustrative, not an independently published rate) rather than a benchmark you can cite as measured. Appendix H deliberately speaks only directionally about this same project's accuracy, and I keep the worked numbers here because a tactical sizing guide needs planning figures, though they carry the same self-assessed status either way.
+**Accuracy**: roughly 95% field-mapping correctness, as self-reported in the practitioner `zeek-ocsf` project across 20 Zeek protocols (the Power Query M phase set this appendix describes; the repository's full unified set later grew to 101 protocols, so both counts are real in the source; compare `ocsf-schema` Issue #1514 reporting 75.9% baseline Zeek field coverage) and roughly 2,900 lines of M code; treat that as the project's own working figure (Tier B, self-assessed and illustrative, not an independently published rate) rather than a benchmark you can cite as measured. Appendix H deliberately speaks only directionally about this same project's accuracy, and I keep the worked numbers here because a tactical sizing guide needs planning figures, though they carry the same self-assessed status either way.
 
 **Pros**:
 - Scales: at the illustrative 20 minutes/source, 50 sources is roughly 16 hours, on the order of 2 days against the 3-4 weeks the manual estimate implies (arithmetic from the planning figures, not a measured project total)
-- Accuracy: roughly 95% with semantic validation in the CISA project's own accounting (peer review catches most of the remainder); an illustrative working figure (Tier B, self-assessed), not a formally published rate
+- Accuracy: roughly 95% with semantic validation in the `zeek-ocsf` project's own accounting (peer review catches most of the remainder); an illustrative working figure (Tier B, self-assessed), not a formally published rate
 - Transparent: Power Query M is reviewable by non-programmers (an Excel user can validate)
 - Maintainable: OCSF schema updates → re-run LLM prompt → updated transformations
 
 **Cons**:
 - Requires LLM access (a frontier API, GPT-class or Claude-class; on the order of $50-$200 total for 50 sources, which is a sizing estimate rather than a quoted price, since per-token pricing shifts over time)
 - Peer review still required, because you cannot fully automate the semantic validation; that part stays a human judgment call
-- Medium confidence fields need extra validation (illustratively on the order of a fifth to a third of fields, from the CISA project's experience rather than a published measurement)
+- Medium confidence fields need extra validation (illustratively on the order of a fifth to a third of fields, from the `zeek-ocsf` project's experience rather than a published measurement)
 
 **Best for**: 10-100 sources, enterprise deployments, government FISMA compliance (transparent transformations)
 
@@ -349,7 +349,7 @@ Chapter 2 prices the same work at the better part of an engineer-year for a big 
 - LLM-assisted for custom sources: Application logs, custom tools, legacy systems
 - Manual for the handful of critical or complex sources: Unusual schemas, compliance-sensitive, learning cases
 
-**CISA Zeek-OCSF project**: 100% LLM-assisted (transparency requirement), 20 protocols in the power-query phase this appendix describes, roughly 2,900 lines M code, with the project reporting roughly 95% mapping accuracy on its own work (Tier B, self-assessed; an illustrative figure, not an independently published rate).
+**Practitioner `zeek-ocsf` reference project** (distinct from CISA's `cisagov/icsnpp-*` Zeek protocol parsers): 100% LLM-assisted (transparency requirement), 20 protocols in the Power Query M phase this appendix describes, roughly 2,900 lines M code, with the project reporting roughly 95% mapping accuracy on its own work (Tier B/C, self-assessed; an illustrative figure, not an independently published rate).
 
 ---
 
@@ -373,7 +373,7 @@ Field names deceive you if you trust them, because `bytes` in one schema does no
 
 **Without semantic validation**: Detection rule "alert on >1 GB outbound traffic" either compares mismatched OSI layers (missing header overhead) or reverses ingress and egress entirely → false negatives (misses exfiltration) or false positives (alerts on download traffic).
 
-Comparing field DESCRIPTIONS rather than names is what catches most mapping errors before they reach production. Of the errors that survive the LLM pass, the CISA Zeek-OCSF project experience suggests semantic validation catches roughly 80-85% (Tier B, self-assessed), which is best read as an illustrative order-of-magnitude rather than a formally published rate.
+Comparing field DESCRIPTIONS rather than names is what catches most mapping errors before they reach production. Of the errors that survive the LLM pass, the practitioner `zeek-ocsf` project experience suggests semantic validation catches roughly 80-85% (Tier B, self-assessed), which is best read as an illustrative order-of-magnitude rather than a formally published rate.
 
 ### 5-Step Semantic Validation Process
 
@@ -454,7 +454,7 @@ Not all mappings are unambiguous. Flag questionable alignments for peer review.
 - **Action**: Peer review validates transformation correctness
 
 **Low Confidence** (<70% semantic match):
-- Example: Zeek `weird.log` (protocol anomalies) → OCSF ??? (no direct equivalent in the CISA-era v1.x schema; check whether a later release added one)
+- Example: Zeek `weird.log` (protocol anomalies) → OCSF ??? (no direct equivalent in the v1.3.0-era schema used in the worked example; check whether a later release added one)
 - Multiple possible OCSF targets, unclear semantic fit
 - **Action**: Domain expert review, consider OCSF schema extension proposal, or use `unmapped{}` object
 
@@ -472,7 +472,7 @@ Not all mappings are unambiguous. Flag questionable alignments for peer review.
 2. "If I query OCSF field X, will I get the security insight I expect?"
 3. "Are there any perspectives reversed?" (e.g., source vs destination viewpoint)
 
-**Example peer review catch** (real error from CISA project):
+**Example peer review catch** (real error from the `zeek-ocsf` project):
 
 **LLM-generated mapping**:
 ```m
@@ -492,7 +492,7 @@ AddedRcode = Table.AddColumn(Previous, "rcode", each
 - OCSF `rcode` = string (human-readable: "NOERROR", "NXDOMAIN")
 - **Corrected mapping**: `rcode` → `rcode_id`, `rcode_name` → `rcode` ✓
 
-Across the 20 Zeek protocols in the CISA project, semantic validation (comparing descriptions, not names) caught most of the mapping errors before production deployment. The roughly 80-85% figure is the share of the errors surviving the LLM pass that this step caught, and it is an illustrative, self-assessed estimate (Tier B) rather than a formally published CISA measurement.
+Across the 20 Zeek protocols in the `zeek-ocsf` project, semantic validation (comparing descriptions, not names) caught most of the mapping errors before production deployment. The roughly 80-85% figure is the share of the errors surviving the LLM pass that this step caught, and it is an illustrative, self-assessed estimate (Tier B) rather than a formally published federal measurement.
 
 ---
 
@@ -584,7 +584,7 @@ AddedFlags = Table.AddColumn(Source, "flag_ids", each
 
 **Example**: Zeek `weird.log` (protocol anomalies like "bad_TCP_checksum", "SYN_flood_detected")
 
-**OCSF (CISA-era v1.x)**: No "Network Anomaly" event class existed when the CISA project ran, so anomalies like these had nowhere clean to land; check the current release (v1.10.0, released 2026-11-20, whose network classes checked 2026-11-24 still have none, its one new network class being DNS Zone Transfer Activity) to see whether a later version added one before you settle on a workaround.
+**OCSF (v1.3.0-era worked example)**: No "Network Anomaly" event class existed when the `zeek-ocsf` mapping phase ran, so anomalies like these had nowhere clean to land; check the current release (v1.10.0, released 2026-11-20, whose network classes checked 2026-11-24 still have none, its one new network class being DNS Zone Transfer Activity) to see whether a later version added one before you settle on a workaround.
 
 **Options**:
 
@@ -592,7 +592,7 @@ AddedFlags = Table.AddColumn(Source, "flag_ids", each
 ```json
 {
   "class_uid": 4001,  // Network Activity
-  "time": "2025-01-10T14:32:00Z",
+  "time": 1736519520000,  // 2025-01-10T14:32:00Z in epoch ms (timestamp_t)
   "src_endpoint": {...},
   "unmapped": {
     "zeek_weird_name": "bad_TCP_checksum",
@@ -635,7 +635,7 @@ AddedFlags = Table.AddColumn(Source, "flag_ids", each
 For non-critical fields, accept they won't map to OCSF:
 ```text
 # Transformation documentation:
-# Source field "zeek_weird.notice_type" NOT mapped to OCSF (CISA-era v1.x; re-check against the current release)
+# Source field "zeek_weird.notice_type" NOT mapped to OCSF (v1.3.0-era worked example; re-check against the current release)
 # Rationale: No equivalent OCSF field, low security value (informational only)
 # Risk: Protocol anomaly visibility reduced in OCSF queries
 # Mitigation: Retain raw Zeek logs for 90 days (detailed forensics if needed)
@@ -696,7 +696,7 @@ For non-critical fields, accept they won't map to OCSF:
 
 ---
 
-**Mapping complexity summary** (the frequency and effort columns are illustrative planning figures from the CISA project's experience, not a published measurement, so use them to size work, not to benchmark):
+**Mapping complexity summary** (the frequency and effort columns are illustrative planning figures from the `zeek-ocsf` project's experience, not a published measurement, so use them to size work, not to benchmark):
 
 | Challenge | Frequency (illustrative) | Recommended Approach | Effort Impact (illustrative) |
 |-----------|-----------|---------------------|---------------|

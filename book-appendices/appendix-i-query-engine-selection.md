@@ -25,12 +25,12 @@ Organizations that force all workloads through a single query engine pay for it 
 - unnecessarily high costs from paying for capabilities they don't use
 - operational friction as SOC dashboards compete with threat hunting scans for the same resources
 
-This appendix addresses **Anti-Pattern #4: "One Engine for Everything"** and shows you how to build hybrid architectures that route each security workload to its optimal engine. That routing delivers 50-75% cost savings (H-ARCH-02: 0.97 confidence; Section I.6.3's worked scenario lands at 63% within that range) compared to single-platform approaches while providing better performance.
+This appendix addresses **Anti-Pattern #4: "One Engine for Everything"** and shows you how to build hybrid architectures that route each security workload to its optimal engine. That routing delivers 50-75% cost savings (H-ARCH-02: 0.97 confidence; Section I.6.3's credit-priced scenario lands at 50% consumption savings on matched post-filter volume, and 81% end-to-end when paired with edge filtering) compared to single-platform approaches while providing better performance.
 
 The appendix works through:
 
 - the security workload spectrum, from real-time dashboards through ad-hoc threat hunting and batch ETL to Iceberg table maintenance
-- why Spark stays necessary for Apache Iceberg maintenance (H-ARCH-04: 0.98 confidence)
+- where dedicated batch compute (Apache Spark or managed catalog workers) remains necessary for Iceberg maintenance versus what Trino and Dremio now handle natively (H-ARCH-04a/04b)
 - when Trino or Starburst wins for ad-hoc investigations
 - when Dremio wins for sub-second SOC dashboards
 - where DuckDB edge preprocessing earns its place
@@ -41,7 +41,7 @@ and then it pulls the engines together into hybrid architecture patterns. All of
 
 ### Leadership Takeaway
 
-Your security team will run 3-4 query engines rather than one, and this is normal architectural practice, not a sign of failure. The alternative (forcing all workloads through a single engine) costs 50-75% more and breaks down operationally where workloads conflict, as when dashboard refreshes queue behind threat-hunting scans. The worst penalties come from workload mismatch rather than engine-vs-engine speed, since in my single-host join bench (Tier B, 2026) every engine reading Iceberg answered every join in the SOC suite in under 1.5 seconds (ClickHouse native MergeTree hit a pre-statistics planner timeout past 300 seconds on the multi-table TPC-H q5 check until column statistics were materialized, dropping it to 0.73 seconds; Section I.1.5). In this appendix's worked Enterprise-SOC scenario (Section I.6.3), hybrid multi-engine architecture shows 63% cost savings compared to single-platform approaches while delivering faster analyst response times. If your architect recommends multiple engines, they're following the same pattern reported at Netflix (5 PB/day, Tier C: ClickHouse meetup presentation, July 2025) and at Okta, where Jake Thomas's public Data Council 2024 talk reports serverless DuckDB processing 7.5 trillion records in six months (Tier B, [abstract](https://duckdb.org/library/processing-trillions-of-records-at-okta-with-mini-serverless-databases/)) and a practitioner write-up of the talk describes a multi-engine stack around it (Julien Hurault, 2024-05-01, Tier C practitioner blog, [link](https://juhache.substack.com/p/oktas-multi-engine-data-stack)).
+Your security team will run 3-4 query engines rather than one, and this is normal architectural practice, not a sign of failure. The alternative (forcing all workloads through a single engine) costs 50-75% more and breaks down operationally where workloads conflict, as when dashboard refreshes queue behind threat-hunting scans. The worst penalties come from workload mismatch rather than engine-vs-engine speed, since in my single-host join bench (Tier B, 2026) every engine reading Iceberg answered every join in the SOC suite in under 1.5 seconds (ClickHouse native MergeTree hit a pre-statistics planner timeout past 300 seconds on the multi-table TPC-H q5 check until column statistics were materialized, dropping it to 0.73 seconds; Section I.1.5). In this appendix's worked Enterprise-SOC scenario (Section I.6.3), hybrid multi-engine routing cuts consumption spend by 50% against a single warehouse on matched post-filter volume (and 81% against unfiltered single-platform ingestion) while delivering faster analyst response times. If your architect recommends multiple engines, they're following the same pattern reported at Netflix (5 PB/day, Tier C: ClickHouse meetup presentation, July 2025) and at Okta, where Jake Thomas's public Data Council 2024 talk reports serverless DuckDB processing 7.5 trillion records in six months (Tier B, [abstract](https://duckdb.org/library/processing-trillions-of-records-at-okta-with-mini-serverless-databases/)) and a practitioner write-up of the talk describes a multi-engine stack around it (Julien Hurault, 2024-05-01, Tier C practitioner blog, [link](https://juhache.substack.com/p/oktas-multi-engine-data-stack)).
 
 **Bottom line**: Multiple specialized engines cost less and fit security's conflicting workloads better than one general-purpose engine; the gain is operational fit and cost, with raw speed the smaller lever at SOC scale.
 
@@ -188,11 +188,11 @@ The full-text rows come from first-party runs (SDW Lab `zeek-flagship-rerun/resu
 
 ---
 
-## Section I.2: Why Spark is Irreplaceable
+## Section I.2: Where Spark Remains Necessary for Iceberg Maintenance
 
-**H-ARCH-04: Spark Irreplaceable for Iceberg Maintenance** (Confidence: 0.98/1.0)
+**H-ARCH-04a / H-ARCH-04b: Spark for Complex ETL and Full-Spectrum Iceberg Maintenance** (H-ARCH-04a complex PySpark ETL graduated at high confidence; H-ARCH-04b Iceberg table maintenance re-opened at moderate confidence)
 
-Even teams using Trino for queries and Dremio for dashboards generally still run Spark for Iceberg table maintenance, because Spark exposes the full set of maintenance procedures while the alternatives cover only part of the job. Athena offers `OPTIMIZE` and `VACUUM`, Trino has its own `OPTIMIZE`, and Dremio can compact. But none of them matches Spark's complete coverage of compaction, snapshot expiration, orphan cleanup, and delete-file merging in one place.
+Teams using Trino for queries and Dremio for dashboards used to have no choice other than Spark for Iceberg housekeeping, and Spark remains the only open engine exposing the entire `CALL system.*` procedural surface in one place. As Table I.2.2 shows, however, Trino (`optimize`, `optimize_manifests`, `expire_snapshots`, `remove_orphan_files`) and Dremio (`OPTIMIZE TABLE`, `VACUUM TABLE`), along with managed catalog services such as AWS S3 Tables, now cover standard small-file compaction, delete-file merging during data rewrites, snapshot expiration, and orphan cleanup. Spark's distinct maintenance role has narrowed to three specifics: standalone delete-to-delete compaction without rewriting data files (`rewrite_position_delete_files`), petabyte-scale global sort or Z-order layout jobs, and running heavy rewrite jobs on isolated spot clusters away from interactive query engines.
 
 The spec side has been stable enough to plan against, since Iceberg's V3 features shipped through 2025 and the engines have broadly picked them up by mid-2026. The V4 spec remains open as GitHub milestone #58, and PR #16025 (*V4 Adaptive Metadata Tree Spec Changes*) merged into `main` on 2026-10-14.
 
@@ -906,7 +906,7 @@ def lambda_handler(event, context):
 - Volume: 10 TB/day raw → 2 TB/day processed (**80% reduction**)
 - Storage: $6,900/month → $1,380/month (**$5,520/month savings**)
 - Query speed: 5-minute threat hunts → 1-minute threat hunts (**5× faster**)
-- Cost per Lambda execution: note `$0.0000166667` is AWS Lambda's **per-GB-second** duration rate, not per-invocation (`$0.20/1M requests`); parsing 1 GB/invocation in memory requires multi-GB RAM and tens of seconds per call, so treat the `~$5/month` figure below as un-reconciled against Section I.6.3's `$5,000/month` line (see repo CHANGELOG)
+- DuckDB Lambda compute + S3 request cost: **~$600/month midpoint** (sensitivity band **~$375-$1,100/month** at AWS `us-east-1` list rates). Batching 10 TB/day (300,000 GB/month) of logical CloudTrail JSON (arriving ~8-10:1 gzipped in S3) into ~500 MB logical batches yields ~600,000 monthly invocations; on a 3 GB arm64 Graviton2 function averaging 15 seconds (`27M GB-seconds × $0.0000133334/GB-s` + `$0.20/1M` invocations + S3 GET/PUT requests), compute plus requests runs ~$375/month, rising toward ~$600/month on `x86_64` (`$0.0000166667/GB-s`) with headroom and ~$1,100/month if unbatched small objects double per-GB runtime and S3 PUT counts.
 
 Edge preprocessing trades compute cost (Lambda executions) for storage and query cost savings. At CloudTrail scale (TB/day) the storage plus query savings dwarf the compute cost.
 
@@ -1142,41 +1142,53 @@ def route_query(query_metadata):
 ### I.6.3 Cost Comparison: Hybrid vs Single-Platform
 
 **Scenario**: Enterprise SOC
-- **Data volume**: 10 TB/day security telemetry
+- **Data volume**: 10 TB/day raw security telemetry (2 TB/day after 80% edge filtering)
 - **Retention**: 90 days hot, 7 years total (cold storage)
 - **Analysts**: 50 security analysts (24/7 SOC)
-- **Dashboards**: 20 displays, 200 tiles, 30-second refresh
-- **Threat hunts**: 50 investigations/week (30 queries each)
+- **Dashboards**: 20 displays, 200 tiles, 30-second refresh (pins the dashboard warehouse awake 24/7)
+- **Threat hunts**: 50 investigations/week (30 queries each, ~16 active hours/day)
 
-**Option 1: Snowflake Only** (single-platform baseline):
+**Option 1A: Snowflake Only, Unfiltered** (10 TB/day raw baseline; credit-priced at $3.00/credit, midpoint of Section I.3.4's $2-$4/credit US East Enterprise band):
 
 | Component | Monthly Cost | Calculation |
 |-----------|--------------|-------------|
 | Storage (10 TB/day × 90 days) | $20,700 | 900 TB × $23/TB/month |
-| Compute (dashboards) | $14,400 | 24,000 queries/hour × 30 sec billed compute per refresh cycle × $0.10/hour |
-| Compute (threat hunting) | $3,000 | Warehouse held warm for 50 analysts' hunting sessions, priced on the same basis as Option 2's 3-node Trino cluster below |
-| **Total** | **$38,100/month** | **$457,200/year** |
+| Compute (dashboards) | $17,520 | Large (8 cr/hr) warehouse kept awake 24/7 by 30-sec refreshes: 8 × 730 hrs × $3 |
+| Compute (threat hunting) | $11,520 | Large (8 cr/hr) warehouse active ~16 hrs/day: 8 × 480 hrs × $3 |
+| **Total** | **$49,740/month** | **$596,880/year** (consumption only) |
 
-**Option 2: Hybrid Architecture** (optimized multi-engine):
+**Option 1B: Snowflake Only + DuckDB Edge Filter** (matched 2 TB/day post-filter volume):
+
+| Component | Monthly Cost | Calculation |
+|-----------|--------------|-------------|
+| Edge preprocessing (DuckDB Lambda) | $600 | 10 TB/day → 2 TB/day (80% reduction, Section I.5.2 midpoint) |
+| Storage (2 TB/day × 90 days) | $4,140 | 180 TB × $23/TB/month |
+| Compute (dashboards) | $8,760 | Medium (4 cr/hr) warehouse kept awake 24/7 by 30-sec refreshes: 4 × 730 hrs × $3 |
+| Compute (threat hunting) | $5,760 | Medium (4 cr/hr) warehouse active ~16 hrs/day: 4 × 480 hrs × $3 |
+| **Total** | **$19,260/month** | **$231,120/year** (consumption only) |
+
+**Option 2: Hybrid Multi-Engine + DuckDB Edge Filter** (matched 2 TB/day post-filter volume):
 
 | Component | Engine | Monthly Cost | Calculation |
 |-----------|--------|--------------|-------------|
-| Edge preprocessing | DuckDB Lambda | $5,000 | 10 TB/day → 2 TB/day (80% reduction) |
-| Storage (2 TB/day × 90 days effective) | S3 | $4,140 | 180 TB × $23/TB |
-| Maintenance (weekly) | Spark (spot) | $0.87 | Weekly warm-tier compaction on the I.2.3 cadence, ~4 hours × $0.05/hour × 4.33 runs (80% spot savings) |
+| Edge preprocessing | DuckDB Lambda | $600 | 10 TB/day → 2 TB/day (80% reduction, Section I.5.2 midpoint) |
+| Storage (2 TB/day × 90 days) | S3 | $4,140 | 180 TB × $23/TB/month |
+| Maintenance (weekly) | Spark (spot) | $50 | 4-node spot cluster (~4 hrs × 4.33 runs/month, incl. EMR/EBS) |
 | SOC dashboards (200 tiles) | Dremio | $1,410 | 4 DCU × $352.50/DCU/month, consumption only |
 | Threat hunting (50 analysts) | Trino cluster | $3,000 | Self-managed cluster, 3 nodes |
 | Reflection storage | S3 | $460 | 20 TB Dremio reflections |
-| **Total** | | **$14,011/month** | **$168,132/year** |
+| **Total** | | **$9,660/month** | **$115,920/year** (consumption only) |
 
-**Savings**: $289,068/year (63% cost reduction vs Snowflake-only)
+**Matched-volume savings (Option 1B vs Option 2)**: **$9,600/month ($115,200/year, 50% consumption reduction)** isolates the multi-engine routing gain at identical post-filter volume. Adding a $40K/year base Dremio subscription from Section I.4.4 puts Option 2 near $13,000/month (~33% savings on consumption plus subscription).
 
-Both options are priced on consumption alone, so the Snowflake baseline carries storage and compute with no platform fee and the hybrid option carries DCU, instance and storage costs with no Dremio subscription line. A Dremio subscription in the $40K-$200K/year range from Section I.4.4 sits outside this comparison, and adding one at the low end would put the hybrid option at about $17,300/month and cut the saving to roughly 54%. So run the comparison on the licensing basis your own procurement actually uses.
+**End-to-end savings (Option 1A vs Option 2)**: **$40,080/month ($480,960/year, 81% consumption reduction)** combines the 80% edge-filtering drop with multi-engine routing.
+
+**Staffing note**: All three options above price infrastructure consumption before platform engineering labor. Add Worksheet A.6's run-team band ($150K-$180K/FTE/year; 3-5 engineers self-run, 1-2 cloud-managed) when comparing all-in TCO against a zero-engineer managed SIEM.
 
 **Performance improvements** (illustrative, derived from the cost scenario above, not a first-party run):
 - Dashboard latency: 5-15 seconds → <1 second (Dremio Reflections)
 - Threat hunts: 30-60 seconds → 8-15 seconds (80% volume reduction)
-- Query cost: $38,100/month → $14,011/month (63% savings)
+- Consumption cost: $49,740/month unfiltered ($19,260/month filtered Snowflake) → $9,660/month hybrid (50% matched-volume savings, 81% end-to-end)
 
 ---
 
@@ -1206,7 +1218,7 @@ The single-host caveat travels with the number the same way it does everywhere e
 |-------|----------|------|-------------|---------------|
 | **1: MVP** | Month 1 | Trino + Spark foundation | Deploy 3-node Trino cluster, configure weekly Spark compaction (spot instances, Sunday 2 AM), optionally add DuckDB Lambda for CloudTrail preprocessing | $3K-5K/month |
 | **2: Dashboards** | Month 2 | Sub-second SOC displays | Add Dremio (2-4 DCU), migrate top 10 dashboard queries from Trino, enable auto-recommended Reflections (10-20 for 200 tiles) | +$1.4K/month |
-| **3: Optimize** | Month 3-4 | Maximize savings | Deploy query gateway (route by workload type), move Spark to spot instances with checkpointing, review Reflection efficiency, measure ROI vs baseline | $10K-15K/month total |
+| **3: Optimize** | Month 3-4 | Maximize savings | Deploy query gateway (route by workload type), move Spark to spot instances with checkpointing, review Reflection efficiency, measure ROI vs baseline | ~$9.7K/month consumption + subscription headroom |
 
 The Dremio line in Phase 2, and the running total in Phase 3, price Dremio on DCU consumption alone, which is the same basis Section I.6.3's comparison uses. So a subscription in the $40K-$200K/year range from Section I.4.4 lands on top of the +$1.4K/month rather than inside it. Budget from the roadmap on the licensing basis your own procurement actually uses.
 
@@ -1220,7 +1232,7 @@ The Dremio line in Phase 2, and the running total in Phase 3, price Dremio on DC
 
 ## Section I.9: Key Takeaways and Decision Framework
 
-The findings that hold up across the production accounts and my own lab runs converge on a few things. There's no universal engine, so the hybrid architecture is what delivers the 50-75% cost savings against a single engine (H-ARCH-02: 0.97 confidence). The case rests on cost, workload conflict, and operational fit rather than raw speed, because in my single-host join bench (Tier B, 2026) every Iceberg-reading engine answered every SOC-scale join in well under 1.5 seconds (with ClickHouse native MergeTree requiring materialized column statistics to avoid a planner timeout on multi-table TPC-H q5; Section I.1.5). That's too compressed a spread to choose on. Spark stays irreplaceable for Iceberg maintenance, the one thing you can't skip even after standing up Trino for hunts and Dremio for dashboards (H-ARCH-04: 0.98 confidence in the hub tracker, resting on an unpublished practitioner account, so treat it as unverified). Segregating workloads is what keeps the noisy-neighbor interference out of security operations, where a queued scan costs you a missed detection rather than a slow report (an unpublished practitioner account, unverified). And now it's measured: in the workload-interference bench of Section I.7.1 the three columnar/MPP arms hold the interactive p95 flat through 32× the base scheduled rate and knee at a reproduced 64× (single host, Tier B). So the affirmative reason to isolate is that the interference failure arrives suddenly at the knee rather than degrading gently. DuckDB edge preprocessing can change the economics by cutting volume before it lands (the 50-80% band in Section I.5 is illustrative and unverified), and Jake Thomas's public Data Council 2024 talk reports the approach running at 7.5 trillion records at Okta. And Dremio Reflections are what take the dashboard query from the illustrative 5-15 seconds down to under a second (Section I.4.2's worked scenario, not a first-party run).
+The findings that hold up across the production accounts and my own lab runs converge on a few things. There's no universal engine, so the hybrid architecture is what delivers the 50-75% cost savings against a single engine (H-ARCH-02: 0.97 confidence). The case rests on cost, workload conflict, and operational fit rather than raw speed, because in my single-host join bench (Tier B, 2026) every Iceberg-reading engine answered every SOC-scale join in well under 1.5 seconds (with ClickHouse native MergeTree requiring materialized column statistics to avoid a planner timeout on multi-table TPC-H q5; Section I.1.5). That's too compressed a spread to choose on. Scheduled Iceberg maintenance stays mandatory, though Spark is no longer the only way to run it: Trino, Dremio, and managed catalogs now handle standard OPTIMIZE and VACUUM routines, narrowing Spark's distinct maintenance role to standalone position-delete compaction, petabyte-scale global sort or Z-order rewrites, and isolated batch compute (H-ARCH-04b, re-opened at moderate confidence after splitting complex PySpark ETL into H-ARCH-04a). Segregating workloads is what keeps the noisy-neighbor interference out of security operations, where a queued scan costs you a missed detection rather than a slow report (an unpublished practitioner account, unverified). And now it's measured: in the workload-interference bench of Section I.7.1 the three columnar/MPP arms hold the interactive p95 flat through 32× the base scheduled rate and knee at a reproduced 64× (single host, Tier B). So the affirmative reason to isolate is that the interference failure arrives suddenly at the knee rather than degrading gently. DuckDB edge preprocessing can change the economics by cutting volume before it lands (the 50-80% band in Section I.5 is illustrative and unverified), and Jake Thomas's public Data Council 2024 talk reports the approach running at 7.5 trillion records at Okta. And Dremio Reflections are what take the dashboard query from the illustrative 5-15 seconds down to under a second (Section I.4.2's worked scenario, not a first-party run).
 
 **Decision framework summary**:
 
@@ -1229,7 +1241,7 @@ The findings that hold up across the production accounts and my own lab runs con
 | **SOC Dashboards** | Dremio | <1 second | High-frequency queries (>10/hour), same pattern |
 | **Threat Hunting** | Trino/Starburst | 5-30 seconds | Ad-hoc investigations, first-time queries |
 | **Batch ETL** | Spark | Minutes-hours | Complex transformations, PySpark libraries |
-| **Iceberg Maintenance** | Spark | Hours (tiered cadence, I.2.3) | The full maintenance set in one place, delete-file merging included (REQUIRED) |
+| **Iceberg Maintenance** | Spark (or Trino/Dremio/managed catalog) | Hours (tiered cadence, I.2.3) | Standalone delete-file compaction, global sort/Z-order, and isolated batch clusters (Trino/Dremio cover standard OPTIMIZE/VACUUM) |
 | **Edge Preprocessing** | DuckDB Lambda | 1-5 minutes | Filter/aggregate before lakehouse (50-80% reduction) |
 
 A handful of implementation principles fall out of all of this. Budget for Spark maintenance from Day 1, because the performance collapse from skipping it is the expensive kind to recover from. Segregate the workloads by cluster so SOC dashboards never compete with threat hunts for the same memory. Invest in edge preprocessing where the data warrants it, since once raw volume runs 5-10× larger than the valuable subset it pays for itself within 30 days, which is the threshold Section I.5.4 sets. And start simple, with Trino and Spark, adding Dremio only once dashboard latency is an actual problem rather than an anticipated one.
@@ -1274,8 +1286,8 @@ That verification discipline is the price of the cost savings and the workload f
 
 **Validated hypotheses** (from knowledge base):
 - H-ARCH-02: Hybrid architectures inevitable (0.97 confidence)
-- H-ARCH-04: Spark irreplaceable for Iceberg maintenance (0.98 confidence)
+- H-ARCH-04a / H-ARCH-04b: Spark persistence for complex PySpark ETL (04a, high confidence), with Iceberg table maintenance narrowed to standalone delete-file compaction, petabyte sort/Z-order, and isolated batch clusters as Trino, Dremio, and managed catalogs ship built-in OPTIMIZE/VACUUM (04b, re-opened, moderate confidence)
 
 **Case studies**:
 - Okta DuckDB serverless (Tier B, Jake Thomas, Data Council 2024 public talk): 7.5 trillion records across 130 million files in six months, 1.5 TB to 50 TB/day; the earlier Snowflake cost figures are withdrawn as unverified (see Primary validation sources above)
-- Healthcare SOC hybrid (composite model): $38K/month Snowflake → $14K/month hybrid (63% savings, <1 sec dashboards), an illustrative calculation and not a named client
+- Healthcare SOC hybrid (composite model): $19.3K/month filtered Snowflake ($49.7K/month unfiltered) → $9.7K/month hybrid (50% matched-volume consumption savings, 81% with edge filtering, <1 sec dashboards), an illustrative calculation and not a named client

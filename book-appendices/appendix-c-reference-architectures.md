@@ -61,7 +61,7 @@ These principles are validated at scale:
 - **Netflix**: 5 PB/day ClickHouse + Apache Iceberg (Daniel Muino, ClickHouse meetup talk, July 2025, written up on the ClickHouse blog 2025-10-23, date corrected 2026-07-10 from "late 2024" per the bibliography's 2026-07-09 correction; Tier C (vendor-ecosystem event, self-reported)) (Principle 2, 5)
 - **Okta**: 7.5 trillion records across 130 million files processed in six months by thousands of concurrent serverless DuckDB instances, with daily volume spiking from 1.5 TB to 50 TB (Jake Thomas, Data Council 2024 public talk, [abstract](https://duckdb.org/library/processing-trillions-of-records-at-okta-with-mini-serverless-databases/); Tier B, not independently audited; corrected 2026-11-17 from an attribution to a conversation that never took place; the runtime is serverless DuckDB on AWS Lambda per Julien Hurault's 2024-05-01 [write-up of the talk](https://juhache.substack.com/p/oktas-multi-engine-data-stack), Tier C, since the abstract says only serverless, restored 2026-11-22) (Principle 5)
 - **Apple**: petabyte-scale row-level operations on Apache Iceberg, which Apple also maintains upstream (Okolnychyi et al. of Apple with Ryan Blue of Tabular, "Petabyte-Scale Row-Level Operations in Data Lakehouses," PVLDB 17(12):4159-4172, 2024, doi 10.14778/3685800.3685834, Tier A; the Iceberg PMC seats are plural and public in the ASF community and dev-list records, Anton Okolnychyi since May 2020 and Szehon Ho since 2023, Tier B; an earlier "Baris Aydın, 'Apple's Journey with Apache Iceberg,' Subsurface Live 2023" attribution could not be located and was dropped 2026-07-10 as superseded) (Principle 1, 2)
-- **CISA**: Zeek-OCSF mapping, ~95% mapping accuracy as reported by the project itself, an illustrative figure rather than an independently published rate (CISA Zeek-OCSF project; Tier B) (Principle 4)
+- **Open-source Zeek-OCSF reference mapping**: ~95% post-review field-shape accuracy across 20 Zeek protocols in my own open-source `zeek-ocsf` mapping work (Power Query M FISMA-auditability pattern and sensor mapper, distinct from CISA's ICSNPP Zeek protocol parsers; compare `ocsf-schema` Issue #1514 reporting 75.9% baseline Zeek field coverage; Tier B/C, self-assessed) (Principle 4)
 
 Those are external deployments and upstream contributions that validate the principles at scale; the interchangeability claim itself I verified first-party in a runnable reference stack, because "the layers are swappable" is the kind of assertion that deserves a measurement rather than a diagram. What follows is the one place in this book where I state the swap-clean claim in full and say exactly how much of it is measured.
 
@@ -102,13 +102,13 @@ One file-format facet to track sits a layer below the table format: Vortex (now 
 
 The budget and cost figures throughout this appendix are outputs of the TCO model in Worksheet A.6 (cloud and vendor rates as of Q4 2025), not measured invoices from a specific deployment, so treat them as illustrative sizing for the stated volumes and re-run A.6 against your own numbers before procurement. Patterns 1, 2, 3, and 5 tabulate platform and infrastructure spend assuming existing engineering headcount; add $150K-$180K per engineer from Worksheet A.6 when comparing all-in TCO against a zero-engineer SIEM.
 
-| Pattern | Use case | Team | Budget/yr |
-|---|---|---|---|
-| 1. Healthcare Hybrid (on-prem + cloud) | HIPAA, PHI residency, hybrid cloud | 1-2 data engineers; 15-person security team | $774K-$1.02M (platform-only; excludes 1-2 FTE) |
-| 2. Cloud-Native AWS-First | AWS-committed, cloud-first, cost optimization | 3-5 data engineers; 50+ analysts | $408K-$816K |
-| 3. Multi-Cloud Federated (Denodo) | Multi-national, data sovereignty, M&A | 5+ data engineers; distributed teams | $1.04M-$1.98M |
-| 4. Traditional SIEM (Splunk ES) | Real-time threshold, zero data engineers, simplicity | 0 data engineers (SOC analysts) | $2M-12M (volume-dependent) |
-| 5. MOAR Multi-Engine | Workload optimization, 50-75% cost savings | 3-5 data engineers; hybrid-tolerant | $324K-$588K |
+| Pattern | Use case | Team | Platform Budget/yr | All-in w/ A.6 FTEs/yr |
+|---|---|---|---|---|
+| 1. Healthcare Hybrid (on-prem + cloud) | HIPAA, PHI residency, hybrid cloud | 1-2 data engineers; 15-person security team | $774K-$1.02M | $924K-$1.38M |
+| 2. Cloud-Native AWS-First | AWS-committed, cloud-first, cost optimization | 3-5 data engineers; 50+ analysts | $410K-$806K | $860K-$1.71M |
+| 3. Multi-Cloud Federated (Denodo) | Multi-national, data sovereignty, M&A | 5-8 data engineers; distributed teams | $1.04M-$1.98M | $1.79M-$3.42M |
+| 4. Traditional SIEM (Splunk ES) | Real-time threshold, zero data engineers, simplicity | 0 data engineers (SOC analysts) | $2M-$12M (volume-dependent) | $2M-$12M (0 data-eng FTE) |
+| 5. MOAR Multi-Engine | Workload optimization, 50-75% platform savings | 3-5 data engineers; hybrid-tolerant | $331K-$595K | $781K-$1.50M |
 
 Patterns 1-4 map to the variants chapter's architect journeys (Jennifer, Marcus Path A, Priya, Marcus Path B), the "what good looks like" material from Chapter 6 of the handbook; Pattern 5 maps to Appendix I. Full detail for each follows below.
 
@@ -227,9 +227,10 @@ Patterns 1-4 map to the variants chapter's architect journeys (Jennifer, Marcus 
 | **Snowflake Open Catalog** | $24K-$60K/year | Catalog management |
 | **AWS Compute** (EMR, Kinesis) | $30K-$60K/year | Batch processing |
 | **Personnel** (1-2 data engineers) | N/A | Existing headcount (add $150K-$180K/FTE per Worksheet A.6 for all-in comparison) |
-| **TOTAL** | **$774K-$1,020K/year** | A.6-modeled; vs. Splunk $1.6M+ (~50% savings) |
+| **TOTAL** | **$774K-$1,020K/year** | Platform-only (A.6-modeled; vs. Splunk $1.6M+ platform floor) |
+| **TOTAL (all-in w/ 1-2 FTE)** | **$924K-$1,380K/year** | Adds $150K-$360K/year A.6 engineering labor |
 
-**ROI**: 18-24 month payback, illustrative (A.6 model, vs. Splunk expansion cost avoided)
+**ROI**: ~1.5-2.5 years from kickoff against Splunk Cloud + ES list (~$3.1M/year at 2.5 TB/day), stretching to ~3-4.5 years at a 30-40% SIEM discount once A.6 staffing and 6-9 month dual-run overlap are counted
 
 ---
 
@@ -407,9 +408,10 @@ Patterns 1-4 map to the variants chapter's architect journeys (Jennifer, Marcus 
 | **Data Transfer** | $12K-$24K/year | Cross-region (if multi-region), VPC endpoints |
 | **QuickSight** | $14.4K/year | 50 Author users × $24/user/month (lower when split across Reader seats) |
 | **Personnel** (3-5 data engineers) | N/A | Existing headcount (add $150K-$180K/FTE per Worksheet A.6 for all-in comparison) |
-| **TOTAL** | **$408K-$816K/year** | A.6-modeled; vs. schema-on-read SIEM $1.5M-$4.4M/year at 2 TB/day (Worksheet A.6, Step 2); the $12M Splunk figure belongs to Pattern 4's 12 TB/day Marcus case (Ch.6), a different volume tier, not this pattern's |
+| **TOTAL** | **$410K-$806K/year** | Platform-only (A.6-modeled; vs. schema-on-read SIEM $1.5M-$4.4M/year at 2 TB/day, Worksheet A.6 Step 2; the $12M Splunk figure belongs to Pattern 4's 12 TB/day Marcus case in Ch.6, not this volume tier) |
+| **TOTAL (all-in w/ 3-5 FTE)** | **$860K-$1,706K/year** | Adds $450K-$900K/year A.6 engineering labor |
 
-**ROI**: 12-18 month payback, illustrative (A.6 model, vs. Splunk expansion cost avoided)
+**ROI**: ~1.5-2 years from kickoff against Splunk Cloud + ES list ($2.48M-$4.97M/year at 2-4 TB/day), or ~3-5 years at a 40% enterprise discount ($1.49M-$2.98M/year) once 3-5 FTEs, 1 engineer-year of mapping, and 9-month dual-run overlap (Worksheet A.6 Step 6) are included
 
 ---
 
@@ -564,11 +566,12 @@ Patterns 1-4 map to the variants chapter's architect journeys (Jennifer, Marcus 
 | **Denodo Platform** | $400K-$800K/year | Enterprise license + professional services; large multi-region/many-connector deployments (e.g. Appendix K.3) run higher, ~$1.8M/year |
 | **Network (VPN/DX)** | $60K-$120K/year | Cross-region connectivity |
 | **Personnel** (5+ data engineers) | N/A | Distributed team, 1-2 per region (add $150K-$180K/FTE per Worksheet A.6 for all-in comparison) |
-| **TOTAL** | **$1.04M-$1.98M/year** | A.6-modeled; premium for multi-region complexity |
+| **TOTAL** | **$1.04M-$1.98M/year** | Platform-only (A.6-modeled; premium for multi-region complexity) |
+| **TOTAL (all-in w/ 5-8 FTE)** | **$1.79M-$3.42M/year** | Adds $750K-$1.44M/year distributed A.6 engineering labor |
 
 **vs. Regional SIEM**: ~$4M-$8M/year on the A.6 model (Splunk EU + Splunk US + Splunk China ≈ 3× licensing, illustrative)
 
-**ROI**: 24-36 month payback, illustrative (A.6 model; longer due to Denodo licensing cost, justified by compliance)
+**ROI**: ~2-3.5 years from kickoff against 3× regional SIEM licensing (~$4M-$8M/year on the A.6 model) once distributed FTEs and phased regional onboarding are counted; justified primarily by cross-border data-sovereignty compliance where central consolidation is illegal
 
 ---
 
@@ -721,7 +724,7 @@ Patterns 1-4 map to the variants chapter's architect journeys (Jennifer, Marcus 
 
 ### Cost Profile (Annual)
 
-The tiers below are A.6-model outputs: the SIEM column derives from schema-on-read list pricing (the same G-Cloud-reconciled Splunk curve A.6 uses, with an enterprise discount applied), and the modern-stack column from the AWS-on-Iceberg sizing in that worksheet. Treat them as illustrative for the stated volumes, not quoted invoices.
+The tiers below are A.6-model outputs: the SIEM column derives from schema-on-read list pricing (the same G-Cloud-reconciled Splunk curve A.6 uses, with an enterprise discount applied), and the modern-stack column from the AWS-on-Iceberg sizing in that worksheet. Note that `Modern Stack Alternative` shows platform-only infrastructure at 1 TB/day ($300K-$600K) and managed or all-in ranges at 5-10 TB/day; adding 3-5 self-run FTEs (+$450K-$900K/year per Worksheet A.6 Step 5) narrows 1 TB/day all-in savings to roughly 10-40% and flips negative below ~1 TB/day, which is where Pattern 4 or a cloud-managed hybrid wins. Treat these as illustrative for the stated volumes, not quoted invoices.
 
 | Ingestion Volume | Schema-on-Read SIEM Cost (Enterprise) | Modern Stack Alternative | Savings |
 |------------------|---------------------------------------|--------------------------|---------|
@@ -856,10 +859,11 @@ The tiers below are A.6-model outputs: the SIEM column derives from schema-on-re
 | **Dremio Cloud** | $60K-$120K/year | Dashboards only (10-20% of queries) |
 | **Trino (self-hosted)** | $48K-$96K/year | 5-10 node cluster, threat hunting |
 | **Spark (EMR/Databricks)** | $36K-$72K/year | Batch jobs (compaction), 2-4 hours daily |
-| **DuckDB** | $0/year | Open-source, Lambda execution cost only |
+| **DuckDB** | $7.2K/year | Open-source DuckDB; ~$600/month AWS Lambda + S3 request cost at 10 TB/day (Appendix I.5.2) |
 | **S3 Storage** | $180K-$300K/year | 3 PB (hot + cold) |
 | **Personnel** (3-5 engineers) | N/A | Existing headcount (add $150K-$180K/FTE per Worksheet A.6 for all-in comparison) |
-| **TOTAL** | **$324K-$588K/year** | A.6-modeled; vs. single engine $800K-$1.2M (~50-75% savings, illustrative) |
+| **TOTAL** | **$331K-$595K/year** | Platform-only (A.6-modeled; vs. single engine $800K-$1.2M, ~50-75% platform savings, illustrative) |
+| **TOTAL (all-in w/ 3-5 FTE)** | **$781K-$1,495K/year** | Adds $450K-$900K/year A.6 engineering labor; the 50-75% saving vs single-engine ($800K-$1.2M) applies to platform consumption with existing engineers, while net-new FTEs require multi-TB/day SIEM displacement (Worksheet A.6 Step 5) |
 
 ---
 

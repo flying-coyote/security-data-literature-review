@@ -1132,7 +1132,7 @@ Of all the communities in this appendix, the OCSF Slack is the one where I think
 
 **Example contributions**:
 - Propose "Network Anomaly" event class (Zeek weird.log use case, Appendix H.4.3)
-- Validate Zeek-OCSF mappings (CISA collaboration pattern, Appendix H.3.2)
+- Validate Zeek-OCSF mappings (transparent federal-auditability and open-source `zeek-ocsf` pattern, Appendix H.3.2)
 - Share transformation code (Power Query M, dbt models)
 
 **Why engage**: a well-documented log source or mapping problem you bring to the spec can shape where the schema goes next, which is rarely true once a standard has matured, and the work flows back to everyone using OCSF.

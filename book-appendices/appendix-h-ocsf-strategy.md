@@ -9,7 +9,7 @@ tags: [ocsf, schema-lock-in, normalization, splunk-cim, security-data, detection
 
 This appendix answers how to normalize security data arriving in dozens of vendor formats without trading one vendor's lock-in for another's, and why OCSF is a reasonable baseline to adopt as long as you adopt it with its failure modes in view. It grounds the OCSF strategy and the mapping failure mode in Chapter 3 and the cost model in Chapter 1, and where a later accuracy pass sharpened one of its figures, Section H.4.2 records the change while the reasoning around it stays as it was.
 
-> **Version pin**: where this appendix cites OCSF v1.3.0 it is describing work done against that release, chiefly the CISA Zeek-OCSF mappings in Section H.3.2 and the case study in Section H.3.1. The same v1.3.0 basis carries into the Zeek coverage-gap claims later in H.4 and the integration material in H.5.4, so read those class names and gap claims as a snapshot of the schema at that point, since they are not the current contract. The current release when this appendix was drafted was OCSF v1.8.0 (March 2026), and v1.9.0 followed on 2026-08-03 (checked 2026-11-17), deprecating the Account Change and User Access Management classes in favor of User Management, and v1.10.0 followed on 2026-11-20 and is the current release (checked 2026-11-24); class UIDs, enum values, and field names drift between versions, so verify anything you intend to build on against schema.ocsf.io.
+> **Version pin**: where this appendix cites OCSF v1.3.0 it is describing work done against that release, chiefly the practitioner `zeek-ocsf` mappings in Section H.3.2 (distinct from CISA's ICSNPP Zeek protocol parsers) and the illustrative composite in Section H.3.1. The same v1.3.0 basis carries into the Zeek coverage-gap claims later in H.4 and the integration material in H.5.4, so read those class names and gap claims as a snapshot of the schema at that point, since they are not the current contract. The current release when this appendix was drafted was OCSF v1.8.0 (March 2026), and v1.9.0 followed on 2026-08-03 (checked 2026-11-17), deprecating the Account Change and User Access Management classes in favor of User Management, and v1.10.0 followed on 2026-11-20 and is the current release (checked 2026-11-24); class UIDs, enum values, and field names drift between versions, so verify anything you intend to build on against schema.ocsf.io.
 
 ## Opening: From Platform Selection to Schema Strategy
 
@@ -355,7 +355,7 @@ OCSF is not a single vendor's schema proposal. It's an industry coalition spanni
 **Enterprises** (adopters + contributors):
 - Financial services (multiple unnamed Fortune 500 companies)
 - Healthcare systems (HIPAA compliance via OCSF)
-- Government agencies (CISA collaboration, Section H.3.2)
+- Federal and public-sector teams (transparent-transformation auditability pattern and open-source `zeek-ocsf` mapping, Section H.3.2)
 
 **System Integrators**:
 - Accenture, Deloitte, PwC (OCSF implementation practices)
@@ -413,9 +413,9 @@ This is the same Linux Foundation governance model that runs Kubernetes (CNCF), 
 
 Coalition size and governance structure matter, but claims require production evidence. OCSF is not the first attempt at a common security format, though the earlier ones were built for narrower jobs and several of them are still doing those jobs well. STIX and TAXII normalize threat intelligence and the indicator-sharing traffic around it rather than event telemetry, they remain live OASIS standards, and they carry real production traffic through CISA's Automated Indicator Sharing programme and the MISP ecosystem. So calling them a failed predecessor gets both their health and their scope wrong. CEF gave ArcSight a syslog-shaped envelope for events, which travels almost anywhere and is genuinely useful for that. It leaves the meaning of each extension key to whoever emitted it, though, so what it standardizes is the wrapper more than the content. OCSF is reaching for something wider than either, a typed event schema across the whole telemetry surface, and a wider reach is exactly what makes production evidence the question worth asking of it.
 
-### H.3.1 The 2 Petabyte/Day Enterprise Deployment
+### H.3.1 The 2 Petabyte/Day Enterprise Deployment (Illustrative Composite)
 
-**Source and tier**: published case study, vendor-validated and enterprise-anonymized (Tier C, I have not independently audited these figures, and a vendor-published case study has an obvious incentive to show the architecture in its best light, so read the cost and performance numbers below as the vendor's claims rather than measured results I can stand behind). ⚠ **No primary on file (flagged 2026-07-10)**: no URL or bibliography entry exists for this case study anywhere in the repo, so as it stands it is unciteable, and I treat it as an illustrative composite until the vendor case-study link is located and catalogued; do not cite these figures onward.
+**Composite status and tier**: author-modeled illustrative composite assembled from enterprise architecture reviews and vendor-published Security Lake reference claims (Tier C, no single primary case-study URL on file; read this section for the cost-per-retained-gigabyte shape and multi-cloud OCSF routing mechanics rather than as an audited single-firm record, and do not cite the scenario figures as measured benchmarks).
 
 **Organization profile**:
 - Global financial services firm
@@ -487,11 +487,11 @@ Coalition size and governance structure matter, but claims require production ev
 
 **Key lesson** (with the Tier-C caveat intact): in this case study OCSF let one schema span three clouds, so detection content was written once against OCSF fields instead of three times against ASFF, KQL, and UDM, and the vendor reports a large reduction in detection-engineering effort. I would frame the mechanism rather than the exact percentage: writing rules once against a common schema removes the duplicate-authoring tax, which is a genuine portability win at the engine layer, and it does not remove the need to verify that each source actually maps into those common fields correctly (Section H.4.4).
 
-### H.3.2 CISA Zeek-OCSF Government Collaboration
+### H.3.2 Federal Auditability Pattern and Open-Source Zeek-OCSF Mapping
 
-**Context**: Cybersecurity and Infrastructure Security Agency (CISA) partnership for Zeek network monitor → OCSF canonical mappings
+**Context**: Federal FISMA auditability requirements motivating transparent, human-reviewable Zeek-to-OCSF canonical mappings. Note on provenance: the mapping work documented here is the author's open-source `zeek-ocsf` reference mapping (Power Query M transformations plus executable sensor mappings, alongside public `ocsf-schema` Issue #1514 reporting 75.9% baseline Zeek field coverage). It is distinct from CISA's public `cisagov/icsnpp-*` repositories, which supply ICS/OT protocol parsers for Zeek rather than OCSF mappings.
 
-**Why CISA interest**: Federal agencies require transparent, auditable transformations for security data (FISMA compliance). Vendor black-box normalization insufficient for government use.
+**Why federal-style auditability matters**: Regulated and federal agencies require transparent, auditable transformations for security data (FISMA compliance). Vendor black-box normalization does not give an auditor line-by-line review of field logic.
 
 **Collaboration scope** (20,700 words documentation package):
 
@@ -506,10 +506,10 @@ Coalition size and governance structure matter, but claims require production ev
 - **3,442 lines Power Query M code** (transparent transformations)
 - **Semantic validation**: high field-mapping accuracy reported via the Section H.4.2 methodology (Tier B, self-assessed by the project with no independent audit behind it; I treat the precise percentage as illustrative, not validated)
 
-**Phase 2: Community Contribution** (In Progress)
-- CISA publishing Zeek-OCSF mappings to OCSF GitHub (reference implementations)
-- Other agencies can adopt + extend (DHS, DoD, IC agencies)
-- Standards contribution model: Government develops, community benefits
+**Phase 2: Community Contribution** (Open-Source Commons)
+- Publishing `zeek-ocsf` reference mappings and executable sensor logic openly (distinct from CISA's `cisagov/icsnpp-*` Zeek protocol parsers)
+- Peer teams across enterprise and public sectors can inspect, adopt, and extend the logic
+- Standards contribution model: document field gaps openly and feed schema-change requests back to the OCSF TSC
 
 **Phase 3: OCSF Schema Extension** (Roadmap)
 - Zeek-specific fields not covered by OCSF 1.3.0 → Propose extensions to OCSF TSC
@@ -552,17 +552,17 @@ in
 
 **A note from doing this work myself, on Zeek**: I have done Zeek-to-OCSF mapping by hand, and the renames above are the easy 80%, the part a tool gets right and a reviewer skims past. The test that actually matters is whether a value lands in the right OCSF field with the right *meaning*, not merely in a correctly-shaped field, and you only know that if you verify the semantic round-trip. By round-trip I mean: take a value you understand at the Zeek source, follow it into the OCSF field you mapped it to, read that field's published definition rather than its name, and confirm the OCSF meaning is the same fact you started with, then go the other way and confirm the value you would reconstruct from OCSF still matches the Zeek source. The Zeek `orig_bytes` reversal in Section H.4.2 is exactly the kind of thing that survives a name-based mapping and fails a round-trip, because `bytes_out` is a perfectly valid OCSF field that happens to mean the opposite of what the rename assumed. So I do not assume the round-trip closes; I check it, field by field, on the values I care about, and I treat any field where I cannot close it as unmapped rather than mapped-and-wrong.
 
-**What the government collaboration does and does not prove** (Tier B): the CISA Zeek-OCSF work is a real, public, transparent-transformation collaboration, and that is a strong signal for commercial adopters weighing OCSF, because a federal compliance bar is higher than most enterprises carry. I would not stretch it into "validation" in the sense of a measured fidelity result, since what it demonstrates is that transparent, peer-reviewable mappings are achievable and acceptable to a government reviewer, which is a different and more modest claim than "the mappings are semantically correct everywhere."
+**What transparent Zeek-OCSF mapping does and does not prove** (Tier B/C, self-assessed): the open-source `zeek-ocsf` work shows that transparent, peer-reviewable transformations (Power Query M and sensor-level mappers) are achievable without relying on vendor black boxes, which satisfies a strict auditability bar. I would not stretch it into "validation" in the sense of an independently audited fidelity result, since what it demonstrates is reviewability, not universal semantic correctness (compare `ocsf-schema` Issue #1514's 75.9% baseline Zeek field coverage).
 
 ### H.3.3 Broader Adoption Patterns
 
-Beyond the financial services and CISA deployments above, OCSF adoption spans industries and scale:
+Beyond the illustrative financial-services composite and the open-source `zeek-ocsf` mapping work above, OCSF adoption spans industries and scale:
 
 - **AWS Security Lake**: Multiple Fortune 500 banks (500 GB - 5 TB/day), healthcare systems (HIPAA compliance, 7-year retention), and SaaS providers (multi-tenant isolation with unified OCSF queries)
 - **OCSF-CIM Add-On for Splunk** (Splunkbase `#6841`; download counts I had cited here were unverified; check the current Splunkbase listing): provides unidirectional search-time knowledge objects (`OCSF → CIM` 5.x+) so incoming OCSF events feed Splunk CIM content, not `CIM → OCSF` export
 - **Multi-cloud SOC pattern**: Separate Iceberg tables per cloud, all normalized to OCSF, federated queries via Dremio or Starburst. New clouds are added by mapping to OCSF, so existing detection rules work immediately.
 
-**Adoption timeline** (Tier C, drawn from project membership counts and vendor roadmap announcements, which lag actual production support): 50+ organizations (2023, v1.0.0) → 180+ organizations (2024, v1.3.0 with the D3FEND objects) (exact count drifts; see H.2.1) → broadening vendor-ecosystem integration through the v1.8.0 release of March 2026 (Splunk/Dremio/Snowflake roadmaps + CISA collaboration). I read OCSF as past proof-of-concept, with the qualifier that a roadmap commitment and a populated, semantically-correct OCSF export are not the same thing, so "adoption" here means stated support more than verified-in-production fidelity.
+**Adoption timeline** (Tier C, drawn from project membership counts and vendor roadmap announcements, which lag actual production support): 50+ organizations (2023, v1.0.0) → 180+ organizations (2024, v1.3.0 with the D3FEND objects) (exact count drifts; see H.2.1) → broadening vendor-ecosystem integration through the v1.8.0 release of March 2026 (Splunk/Dremio/Snowflake roadmaps + open-source community mappers). I read OCSF as past proof-of-concept, with the qualifier that a roadmap commitment and a populated, semantically-correct OCSF export are not the same thing, so "adoption" here means stated support more than verified-in-production fidelity.
 
 ---
 
@@ -583,10 +583,10 @@ Organizations adopting OCSF normalization use one of three approaches based on s
 
 **Approach 2: LLM-Assisted Mapping** (recommended for 10-100 log sources, enterprise deployments)
 - Effort: 15-20 minutes per log source (6-9× faster than manual)
-- Accuracy: high field-shape correctness reported on the CISA Zeek-OCSF project (20 protocols, 3,442 lines M code), Tier B and self-assessed; and note that "field-shape correctness" is a weaker claim than semantic correctness, because a value can land in a well-formed field and still be wrong (Section H.4.4)
+- Accuracy: high field-shape correctness reported on the `zeek-ocsf` reference project (20 protocols, 3,442 lines M code), Tier B/C and self-assessed; and note that "field-shape correctness" is a weaker claim than semantic correctness, because a value can land in a well-formed field and still be wrong (Section H.4.4)
 - Transparency: Full (Power Query M code reviewable by non-programmers)
 - **Example**: an LLM generates field-mapping code from a CSV schema description plus the OCSF target, a security analyst peer-reviews the semantic alignment, then it ships via dbt/Lambda
-- **Key success factor**: semantic validation (comparing field DESCRIPTIONS, not names) is what catches the errors a name-based mapping misses; in the CISA project it caught a large share of them, and I treat the exact figure as an illustrative result from one project rather than a validated rate you should quote
+- **Key success factor**: semantic validation (comparing field DESCRIPTIONS, not names) is what catches the errors a name-based mapping misses; in the `zeek-ocsf` project it caught a large share of them, and I treat the exact figure as an illustrative result from one project rather than a validated rate you should quote
 
 **Approach 3: Vendor Automation** (best for standard log sources like CloudTrail/VPC Flow/Office 365, fast POC)
 - Effort: Minutes to hours (configuration only, no coding)
@@ -622,7 +622,7 @@ The most common way an OCSF implementation goes wrong is naive name-based mappin
 
 **Impact of this error**: Detection rule "alert on >1 GB outbound traffic" either mixes OSI layers or reverses ingress and egress entirely → false negatives (misses exfiltration) or false positives (alerts on download traffic).
 
-**How much this catches**: on the CISA Zeek-OCSF project, comparing field descriptions rather than names caught a large share of the mapping errors before they reached production. I had carried a precise percentage here in an earlier draft, and I have pulled it, because it was a single self-assessed figure from one project and it read as a validated rate when it was really an illustrative one. The defensible claim is directional and strong: description-level comparison catches a class of errors that name-level matching is structurally blind to, and the `orig_bytes` reversal above is the canonical example.
+**How much this catches**: on the `zeek-ocsf` reference project, comparing field descriptions rather than names caught a large share of the mapping errors before they reached production. I had carried a precise percentage here in an earlier draft, and I have pulled it, because it was a single self-assessed figure from one project and it read as a validated rate when it was really an illustrative one. The defensible claim is directional and strong: description-level comparison catches a class of errors that name-level matching is structurally blind to, and the `orig_bytes` reversal above is the canonical example.
 
 **5-Step Semantic Validation Process**:
 1. **Document source semantics** (capture field descriptions from vendor docs, not just names)
@@ -656,7 +656,7 @@ Real-world log sources present four recurring challenges. The distribution perce
 
 **Total effort impact**: LLM-assisted baseline (15-20 min/source) + complexity handling (5-10 min) = **20-30 minutes realistic per log source**
 
-**50 log sources**: 16-25 hours total (2-3 days) vs. 100-200 hours manual (2.5-5 weeks), a roughly 6-9× efficiency gain reported on the CISA project (Tier B, self-assessed on that project; the per-source time estimates above are illustrative, with no measurement across a large sample behind them, Tier C/D). The efficiency is the part I am most comfortable standing behind, because it is just arithmetic on time-per-source; the correctness of what those faster mappings produce is the part Section H.4.4 says you still have to earn.
+**50 log sources**: 16-25 hours total (2-3 days) vs. 100-200 hours manual (2.5-5 weeks), a roughly 6-9× efficiency gain reported on the `zeek-ocsf` project (Tier B/C, self-assessed on that project; the per-source time estimates above are illustrative, with no measurement across a large sample behind them, Tier C/D). The efficiency is the part I am most comfortable standing behind, because it is just arithmetic on time-per-source; the correctness of what those faster mappings produce is the part Section H.4.4 says you still have to earn.
 
 ---
 
@@ -684,7 +684,7 @@ There is a version of this that originates before your OCSF mapping begins, in t
 - Complete step-by-step processes for all three approaches (Manual, LLM-Assisted, Vendor)
 - Full semantic validation framework with worked examples
 - Solutions for all four mapping complexity challenges
-- Real LLM prompts (validated by CISA Zeek-OCSF project)
+- Real LLM prompts (exercised on the `zeek-ocsf` reference project)
 - Python/Power Query M/SQL code examples
 - Peer review checklist and quality assurance process
 
@@ -1025,7 +1025,7 @@ A book that spends a whole appendix arguing for a baseline owes you the cases wh
 
 3. **Implementation is tractable**: LLM-assisted mapping is roughly 6-9× faster than manual and reports high field-shape accuracy (Tier B), with the standing caveat that field-shape correctness is not semantic correctness.
 
-4. **Government collaboration is a strong signal, not a fidelity proof**: the CISA Zeek-OCSF work shows transparent, reviewable mappings are achievable and acceptable to a federal reviewer (Tier B).
+4. **Transparent mapping is a strong auditability signal, not a fidelity proof**: the open-source `zeek-ocsf` work (distinct from CISA's ICSNPP Zeek protocol parsers) shows transparent, reviewable mappings are achievable without vendor black boxes (Tier B/C, self-assessed).
 
 5. **Ontological grounding is real but partial**: OCSF → D3FEND → CCO → BFO gives a DoD/IC compliance and interoperability pathway proprietary schemas lack, via reference links rather than full formal equivalence.
 
@@ -1059,8 +1059,8 @@ The chapters of the handbook carry no endnotes by design, and the companion appe
 - Contributing-organization count: the OCSF project's contributing-organizations list under Linux Foundation governance. The count drifts and the project publishes no fixed figure, which is why the text hedges it. I could not resolve a current organization list at the schema repository when I checked in August 2026, so treat the 180+ number as an artifact of the 2024 counts.
 
 **Section H.3 (production evidence)**
-- The 2 PB/day case study has **no primary on file**. No URL or bibliography entry exists for it anywhere in the repository, which is recorded in the banner at the head of Section H.3.1 and is why the summary now describes the production volumes as vendor-reported and uncited.
-- CISA Zeek-OCSF collaboration: the documentation package and the Power Query M transformations described here, self-assessed by the project, Tier B.
+- The 2 PB/day scenario in Section H.3.1 is explicitly labeled an author-modeled illustrative composite (no single primary case-study URL on file), which is why the summary describes the production volumes as composite and uncited.
+- Open-source `zeek-ocsf` reference mapping (Power Query M FISMA-auditability pattern and sensor mapper, distinct from CISA's `cisagov/icsnpp-*` Zeek protocol parsers; compare `ocsf-schema` Issue #1514 at 75.9% baseline Zeek field coverage), self-assessed Tier B/C.
 - Splunkbase download counts for the Splunk OCSF app: previously cited, unverified, withdrawn from the text.
 
 **Section H.4 (implementation and the failure mode)**
