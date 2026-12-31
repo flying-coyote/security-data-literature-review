@@ -426,7 +426,7 @@ Convenient but not decision-driving. Don't let Tier 3 features override Tier 1-2
 
 | Vendor/Platform | Tier 1 Req #1 | Tier 1 Req #2 | Tier 1 Req #3 | Tier 1 Req #4 | Tier 1 Req #5 | **Result** |
 |-----------------|---------------|---------------|---------------|---------------|---------------|------------|
-| Example: Splunk Enterprise | ✓ SQL (SPL) | ✓ Hybrid | ✓ 7-year | ✓ HIPAA | ✓ Real-time | ✓ **PASS** |
+| Example: Splunk Enterprise | ✗ SPL (not ANSI SQL) | ✓ Hybrid | ✓ 7-year (archive) | ✓ HIPAA | ✓ Real-time | ✗ **FAIL** (if ANSI SQL is Tier 1; passes when SQL is Tier 2) |
 | Example: AWS Athena (batch) | ✓ SQL | ✓ Cloud | ✓ 7-year | ✓ HIPAA | ✗ Batch only | ✗ **FAIL** |
 | _________________ | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
 | _________________ | [ ] | [ ] | [ ] | [ ] | [ ] | [ ] |
@@ -896,7 +896,7 @@ Step 2 treats 30-50% as the usual enterprise discount, so the list row is the mo
 - Team capacity available (3-5 engineers self-run, or 1-2 with managed services)
 
 **When NOT to Migrate** (stay with incumbent SIEM):
-- Payback > 3 years from kickoff (savings too small to justify disruption)
+- Payback > 4 years from kickoff (savings too small to justify disruption; at 3-4 years, evaluate the hybrid tier in Step 7's Decision Threshold before committing to a full cutover)
 - Team capacity 0 engineers (no one to operate MOAR)
 - Operational continuity critical (a real-time detection requirement you cannot pause, and no tolerance for migration risk; the SEC threshold used in the Marcus scenario is a premise of that scenario rather than a published rule)
 - See the variants chapter of the handbook (Chapter 6, "What good looks like") for the "When Splunk Wins" case where staying with the incumbent is the valid approach

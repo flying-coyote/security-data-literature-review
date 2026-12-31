@@ -41,7 +41,7 @@ and then it pulls the engines together into hybrid architecture patterns. All of
 
 ### Leadership Takeaway
 
-Your security team will run 3-4 query engines rather than one, and this is normal architectural practice, not a sign of failure. The alternative (forcing all workloads through a single engine) costs 50-75% more and breaks down operationally where workloads conflict, as when dashboard refreshes queue behind threat-hunting scans. The worst penalties come from workload mismatch rather than engine-vs-engine speed, since in my single-host join bench (Tier B, 2026) every engine tested answered every join in the SOC suite in under 1.5 seconds. In this appendix's worked Enterprise-SOC scenario (Section I.6.3), hybrid multi-engine architecture shows 63% cost savings compared to single-platform approaches while delivering faster analyst response times. If your architect recommends multiple engines, they're following the same pattern reported at Netflix (5 PB/day, Tier C: ClickHouse meetup presentation, July 2025) and at Okta, where Jake Thomas's public Data Council 2024 talk reports serverless DuckDB processing 7.5 trillion records in six months (Tier B, [abstract](https://duckdb.org/library/processing-trillions-of-records-at-okta-with-mini-serverless-databases/)) and a practitioner write-up of the talk describes a multi-engine stack around it (Julien Hurault, 2024-05-01, Tier C practitioner blog, [link](https://juhache.substack.com/p/oktas-multi-engine-data-stack)).
+Your security team will run 3-4 query engines rather than one, and this is normal architectural practice, not a sign of failure. The alternative (forcing all workloads through a single engine) costs 50-75% more and breaks down operationally where workloads conflict, as when dashboard refreshes queue behind threat-hunting scans. The worst penalties come from workload mismatch rather than engine-vs-engine speed, since in my single-host join bench (Tier B, 2026) every engine reading Iceberg answered every join in the SOC suite in under 1.5 seconds (ClickHouse native MergeTree hit a pre-statistics planner timeout past 300 seconds on the multi-table TPC-H q5 check until column statistics were materialized, dropping it to 0.73 seconds; Section I.1.5). In this appendix's worked Enterprise-SOC scenario (Section I.6.3), hybrid multi-engine architecture shows 63% cost savings compared to single-platform approaches while delivering faster analyst response times. If your architect recommends multiple engines, they're following the same pattern reported at Netflix (5 PB/day, Tier C: ClickHouse meetup presentation, July 2025) and at Okta, where Jake Thomas's public Data Council 2024 talk reports serverless DuckDB processing 7.5 trillion records in six months (Tier B, [abstract](https://duckdb.org/library/processing-trillions-of-records-at-okta-with-mini-serverless-databases/)) and a practitioner write-up of the talk describes a multi-engine stack around it (Julien Hurault, 2024-05-01, Tier C practitioner blog, [link](https://juhache.substack.com/p/oktas-multi-engine-data-stack)).
 
 **Bottom line**: Multiple specialized engines cost less and fit security's conflicting workloads better than one general-purpose engine; the gain is operational fit and cost, with raw speed the smaller lever at SOC scale.
 
@@ -154,7 +154,7 @@ The deeper lesson from running it is one the table can't show. When several engi
 
 Elasticsearch was designed for full-text search over documents, while security analytics mostly runs aggregations over structured data, grouping by IP, counting by user, and slicing time series. That mismatch turns expensive at TB+ scale, where it shows up as garbage-collection pauses that time out queries during active investigations and heap exhaustion on high-cardinality fields.
 
-**Huntress case study** (Tier C: Huntress-reported, ClickHouse vendor ecosystem write-up, not independently audited): 3 million endpoints migrated from Elasticsearch to ClickHouse, with a reported **more than 90% cost reduction** (~$70K→~$5K/month; the write-up itself says ">90%", while "93%" is derived arithmetic), going from weekly cluster instability and 10-20 hours/week operational burden to roughly zero incidents and under 2 hours/week.
+**Huntress case study** (split tier: Tier B for the migration architecture from co-founder and CTO Chris Bisnett's October 2, 2024 meetup talk; Tier C for the ClickHouse vendor-hosted case study of November 19, 2024, bias flagged): more than 3 million endpoints migrated from Elasticsearch to ClickHouse for its SMB Managed SIEM hot tier, with a vendor-reported **more than 90% monthly cloud-bill reduction** (upwards of $70K to around $5K/month on the hot-tier cluster comparison, excluding cold archive storage, ingest pipeline compute, and migration engineering labor).
 
 ### Four Architecture Limitations
 
@@ -534,7 +534,7 @@ Netflix engineer Daniel Muino presented their ClickHouse optimization journey at
 
 **Optimization 1: Fingerprinting (216μs → 23μs)**. Log fingerprinting via regex/ML didn't scale at 10M events/sec. Solution: generated lexers using JFlex (precompiled state machines instead of runtime pattern matching). Result: 8-10× throughput increase. **Security takeaway**: If normalizing to OCSF (Appendix H) at petabyte scale, audit parsing pipelines for regex bottlenecks. Consider generated parsers if per-event latency >100μs.
 
-**Optimization 2: Serialization (JDBC → Native Protocol, 30%+ gain)**. JDBC batch insert overhead compounds at 10M+ events/sec. Solution: custom native protocol encoder generating LZ4-compressed blocks directly. Result: 30%+ CPU reduction, faster writes. **Security takeaway**: For high-volume EDR/network telemetry, evaluate native protocol clients vs HTTP/JDBC APIs. LZ4 for real-time ingestion, ZSTD for cold storage.
+**Optimization 2: Serialization (JDBC → Native Protocol)**. JDBC batch insert overhead compounds at 10M+ events/sec. Solution: custom native protocol encoder generating LZ4-compressed blocks directly. Result: meetup notes reported a 30%+ CPU reduction over JDBC batching, while the published October 2025 ClickHouse engineering post describes the custom native encoder as performing on par with ClickHouse's `RowBinary` format (Tier C, meetup summary vs vendor blog). **Security takeaway**: For high-volume EDR/network telemetry, evaluate native binary/columnar protocol clients vs HTTP/JDBC APIs. LZ4 for real-time ingestion, ZSTD for cold storage.
 
 **Optimization 3: Query Performance (3s → 700ms via Tag Sharding)**. Tag metadata stored as maps required linear scans. Solution: shard into 31 smaller maps by tag key namespace. Result: 4.3× faster queries, 5-8× less data scanned. **Security takeaway**: Shard OCSF `observables` by type (`observables_network[]`, `observables_file[]`, `observables_process[]`) for 3-5× faster filtering. Netflix's principle, "do the least amount of work," is that better data layout beats clever algorithms.
 
@@ -862,26 +862,27 @@ def lambda_handler(event, context):
             resources
         FROM read_json('s3://{bucket}/{cloudtrail_path}', format='auto')
         WHERE
-            (
-                -- Keep all errors (security relevant)
-                errorCode IS NOT NULL
-                -- Keep authentication events
-                OR eventName IN ('ConsoleLogin', 'AssumeRole', 'GetSessionToken', 'SwitchRole')
-                -- Keep write operations (creates, updates, deletes)
-                OR eventName LIKE 'Create%'
-                OR eventName LIKE 'Put%'
-                OR eventName LIKE 'Update%'
-                OR eventName LIKE 'Delete%'
-                OR eventName LIKE 'Attach%'
-                OR eventName LIKE 'Detach%'
-                OR eventName LIKE 'Modify%'
-                -- Keep privilege escalation events
-                OR eventName IN ('AddUserToGroup', 'PutUserPolicy', 'PutRolePolicy')
+            -- Always keep errors (including failed Get/List/Describe recon) and auth/priv-esc events
+            errorCode IS NOT NULL
+            OR eventName IN (
+                'ConsoleLogin', 'AssumeRole', 'GetSessionToken', 'SwitchRole',
+                'AddUserToGroup', 'PutUserPolicy', 'PutRolePolicy'
             )
-            -- EXCLUDE read-only operations (80% reduction)
-            AND eventName NOT LIKE 'Get%'
-            AND eventName NOT LIKE 'List%'
-            AND eventName NOT LIKE 'Describe%'
+            OR (
+                -- Keep state-changing writes while excluding successful read-only Get/List/Describe noise
+                (
+                    eventName LIKE 'Create%'
+                    OR eventName LIKE 'Put%'
+                    OR eventName LIKE 'Update%'
+                    OR eventName LIKE 'Delete%'
+                    OR eventName LIKE 'Attach%'
+                    OR eventName LIKE 'Detach%'
+                    OR eventName LIKE 'Modify%'
+                )
+                AND eventName NOT LIKE 'Get%'
+                AND eventName NOT LIKE 'List%'
+                AND eventName NOT LIKE 'Describe%'
+            )
     """).df()
 
     # Write to S3 as compressed Parquet (10× compression vs JSON)
@@ -1219,7 +1220,7 @@ The Dremio line in Phase 2, and the running total in Phase 3, price Dremio on DC
 
 ## Section I.9: Key Takeaways and Decision Framework
 
-The findings that hold up across the production accounts and my own lab runs converge on a few things. There's no universal engine, so the hybrid architecture is what delivers the 50-75% cost savings against a single engine (H-ARCH-02: 0.97 confidence). The case rests on cost, workload conflict, and operational fit rather than raw speed, because in my single-host join bench (Tier B, 2026) every engine answered every SOC-scale join in well under 1.5 seconds. That's too compressed a spread to choose on. Spark stays irreplaceable for Iceberg maintenance, the one thing you can't skip even after standing up Trino for hunts and Dremio for dashboards (H-ARCH-04: 0.98 confidence in the hub tracker, resting on an unpublished practitioner account, so treat it as unverified). Segregating workloads is what keeps the noisy-neighbor interference out of security operations, where a queued scan costs you a missed detection rather than a slow report (an unpublished practitioner account, unverified). And now it's measured: in the workload-interference bench of Section I.7.1 the three columnar/MPP arms hold the interactive p95 flat through 32× the base scheduled rate and knee at a reproduced 64× (single host, Tier B). So the affirmative reason to isolate is that the interference failure arrives suddenly at the knee rather than degrading gently. DuckDB edge preprocessing can change the economics by cutting volume before it lands (the 50-80% band in Section I.5 is illustrative and unverified), and Jake Thomas's public Data Council 2024 talk reports the approach running at 7.5 trillion records at Okta. And Dremio Reflections are what take the dashboard query from the illustrative 5-15 seconds down to under a second (Section I.4.2's worked scenario, not a first-party run).
+The findings that hold up across the production accounts and my own lab runs converge on a few things. There's no universal engine, so the hybrid architecture is what delivers the 50-75% cost savings against a single engine (H-ARCH-02: 0.97 confidence). The case rests on cost, workload conflict, and operational fit rather than raw speed, because in my single-host join bench (Tier B, 2026) every Iceberg-reading engine answered every SOC-scale join in well under 1.5 seconds (with ClickHouse native MergeTree requiring materialized column statistics to avoid a planner timeout on multi-table TPC-H q5; Section I.1.5). That's too compressed a spread to choose on. Spark stays irreplaceable for Iceberg maintenance, the one thing you can't skip even after standing up Trino for hunts and Dremio for dashboards (H-ARCH-04: 0.98 confidence in the hub tracker, resting on an unpublished practitioner account, so treat it as unverified). Segregating workloads is what keeps the noisy-neighbor interference out of security operations, where a queued scan costs you a missed detection rather than a slow report (an unpublished practitioner account, unverified). And now it's measured: in the workload-interference bench of Section I.7.1 the three columnar/MPP arms hold the interactive p95 flat through 32× the base scheduled rate and knee at a reproduced 64× (single host, Tier B). So the affirmative reason to isolate is that the interference failure arrives suddenly at the knee rather than degrading gently. DuckDB edge preprocessing can change the economics by cutting volume before it lands (the 50-80% band in Section I.5 is illustrative and unverified), and Jake Thomas's public Data Council 2024 talk reports the approach running at 7.5 trillion records at Okta. And Dremio Reflections are what take the dashboard query from the illustrative 5-15 seconds down to under a second (Section I.4.2's worked scenario, not a first-party run).
 
 **Decision framework summary**:
 

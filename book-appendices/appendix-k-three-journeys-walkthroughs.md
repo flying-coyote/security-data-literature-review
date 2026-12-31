@@ -182,7 +182,7 @@ Jennifer designed proof-of-concept testing realistic threat hunting workflows wi
 - Glue catalog handles metadata automatically
 - Minimal operational overhead (highest simplicity)
 
-⚠ **Cost projection**: $520K/year (exceeds budget)
+✓ **Cost projection**: $316K/year (fits within the $400K cloud platform budget once Athena scan math is corrected below; disqualified instead by the Tier 1 on-prem PHI requirement)
 - Storage (3-year retention): $180K (same S3 costs as Dremio)
 - Athena query costs: $36K/year at published $5.00/TB scanned (600 TB/month × 12 × $5/TB; the earlier $240K/year figure overstated the rate by 6.7× and would require 4,000 TB/month)
 - Glue catalog + Kinesis ingestion: $100K/year
@@ -303,7 +303,7 @@ Jennifer's Dremio hybrid architecture, with cloud logs on S3 and PHI logs on an 
 - 1 Platform Engineer (on-prem object-store infrastructure, Dremio cluster operations, Kubernetes management)
 - 0.5-1.5 Security Engineers (detection logic, HIPAA compliance use cases, analyst support)
 
-**Annual Operational Budget**: $860K-1.08M (the sum of the components below)
+**Annual Operational Budget**: $860K-1.08M (the sum of the four staffing, on-prem infrastructure, Dremio, and training lines below; adding the $180K/year S3 retention tier from the POC and the $200K/year retained Splunk real-time slice brings total hybrid run-rate spend to $1.24M-$1.46M/year)
 - Staffing: $668K-860K (3.5-4.5 FTEs × $191K average fully-loaded cost, including salary + benefits + overhead)
 - Infrastructure: $50K-70K (on-premises hardware amortization, object-store support contracts, network costs)
 - Dremio Cloud licensing: $120K/year (managed Iceberg maintenance, hybrid deployment)
@@ -314,12 +314,12 @@ Jennifer's Dremio hybrid architecture, with cloud logs on S3 and PHI logs on an 
 - Month 3-4: Iceberg table design + HIPAA compliance validation + data migration (3-4 FTEs)
 - Month 5: Production migration + parallel operations with legacy Splunk (4-5 FTEs)
 
-**3-Year Total Cost of Ownership (TCO)**: $2.8M-3.6M
+**3-Year Total Cost of Ownership (TCO)**: $2.8M-3.6M on the four operational lines above ($3.97M-$4.73M all-in when S3 storage and the retained $200K/year Splunk slice are included)
 - Implementation: $250K-350K (one-time: Professional Services, training, initial infrastructure)
 - Operations: $2.6M-3.2M (3 years × $860K-1.08M annual operational budget)
 
 **Comparison to Alternatives**:
-- **Expanding the schema-on-read SIEM to full 2.5 TB/day, 30-day retention**: $1.6M+/year in licensing alone = $4.8M+ over 3 years, before the SOC staffing that path still needs, against Jennifer's fully loaded $2.8M-3.6M, and buying 30-day retention where hers buys 3-year
+- **Expanding the schema-on-read SIEM to full 2.5 TB/day, 30-day retention**: $1.6M+/year in licensing alone = $4.8M+ over 3 years, before the SOC staffing that path still needs, against Jennifer's $2.8M-3.6M core lakehouse budget ($3.97M-$4.73M all-in with S3 and the retained SIEM slice), and buying 30-day retention where hers buys 3-year
 - **Baseline batch lakehouse (from practitioner tools)**: $2.5M over 3 years for generic 2 TB/day deployment
 
 **Why Jennifer's TCO runs roughly 12-44% higher than the $2.5M baseline**: HIPAA compliance premium adds 15-20% to timeline (change control, audit requirements, security validation) and ongoing costs (dedicated security engineer FTE for compliance, professional services for secure Kubernetes deployment, dual environment complexity with hybrid on-prem/cloud split). The top of the band reflects the fully-staffed 4.5-FTE case rather than additional compliance cost.
@@ -474,7 +474,7 @@ This $2.9M is the Athena-native baseline carried as Marcus's headline figure thr
 - Starburst streaming connector: Kafka → Iceberg (lower latency than Kinesis Firehose batching)
 - Advantage for real-time fraud detection use case
 
-⚠ **Cost projection: $3.8M/year** (exceeds $3.5M budget by 8.5%)
+⚠ **Cost projection: $3.0M/year on bundled Starburst Galaxy SaaS ($3.8M/year if self-hosted EC2 compute were mistakenly billed on top)**
 
 Cost breakdown:
 - **S3 storage**: $1.2M/year (same as Athena, shared storage layer)
@@ -676,7 +676,7 @@ From 83-vendor landscape:
 Priya's POC tested data virtualization across heterogeneous platforms in realistic compliance scenario:
 
 **Test scope**: 3 regions (US/Splunk on AWS, EU/Sentinel on Azure, APAC/QRadar on GCP)
-**Data sources**: Splunk API (Americas 5 TB/day), Azure Sentinel API (EMEA 2 TB/day), QRadar API (APAC 3 TB/day)
+**Data sources**: Splunk API (Americas 5 TB/day), Azure Sentinel API (EMEA 2 TB/day), QRadar API (APAC 3 TB/day), covering 10 TB/day across the three primary regional SIEM APIs out of her 18 TB/day total global footprint (which also includes regional raw and cloud-native stores, Chapter 6)
 
 **Success criteria**:
 1. **Unified query**: Single SQL query returning results from all 3 regional SIEMs (different vendors, different clouds)
@@ -918,7 +918,7 @@ Denodo pricing: $1.2M/year in licensing for 3 regions, 50 users, 8 data source c
 - Flat cost structure benefits high-query-volume use cases, penalizes low-volume
 
 **Cost reality check** (platform cost before staffing, so the three lines compare like with like):
-- **Denodo**: $1.8M/year for 18 TB/day federated access = $100K per TB/day of federated capacity
+- **Denodo**: $1.8M/year for 18 TB/day federated access across the full global footprint (the three regional SIEMs plus surrounding regional stores) = $100K per TB/day of federated capacity
 - **SIEM consolidation**: $8.5M/year = $472K per TB/day of federated capacity (4.7× more expensive on platform alone, but violates compliance)
 - **Lakehouse (if consolidation were legal)**: $2.1M/year = $117K per TB/day of federated capacity (slightly more expensive, requires regional disruption)
 

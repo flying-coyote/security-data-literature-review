@@ -100,11 +100,11 @@ One file-format facet to track sits a layer below the table format: Vortex (now 
 
 ## Architecture Pattern Index
 
-The budget and cost figures throughout this appendix are outputs of the TCO model in Worksheet A.6 (cloud and vendor rates as of Q4 2025), not measured invoices from a specific deployment, so treat them as illustrative sizing for the stated volumes and re-run A.6 against your own numbers before procurement.
+The budget and cost figures throughout this appendix are outputs of the TCO model in Worksheet A.6 (cloud and vendor rates as of Q4 2025), not measured invoices from a specific deployment, so treat them as illustrative sizing for the stated volumes and re-run A.6 against your own numbers before procurement. Patterns 1, 2, 3, and 5 tabulate platform and infrastructure spend assuming existing engineering headcount; add $150K-$180K per engineer from Worksheet A.6 when comparing all-in TCO against a zero-engineer SIEM.
 
 | Pattern | Use case | Team | Budget/yr |
 |---|---|---|---|
-| 1. Healthcare Hybrid (on-prem + cloud) | HIPAA, PHI residency, hybrid cloud | 1-2 data engineers; 15-person security team | $774K-1M (platform $300-500K) |
+| 1. Healthcare Hybrid (on-prem + cloud) | HIPAA, PHI residency, hybrid cloud | 1-2 data engineers; 15-person security team | $774K-$1.02M (platform-only; excludes 1-2 FTE) |
 | 2. Cloud-Native AWS-First | AWS-committed, cloud-first, cost optimization | 3-5 data engineers; 50+ analysts | $408K-$816K |
 | 3. Multi-Cloud Federated (Denodo) | Multi-national, data sovereignty, M&A | 5+ data engineers; distributed teams | $1.04M-$1.98M |
 | 4. Traditional SIEM (Splunk ES) | Real-time threshold, zero data engineers, simplicity | 0 data engineers (SOC analysts) | $2M-12M (volume-dependent) |
@@ -226,7 +226,7 @@ Patterns 1-4 map to the variants chapter's architect journeys (Jennifer, Marcus 
 | **Fivetran** | $60K-$120K/year | Managed ingestion |
 | **Snowflake Open Catalog** | $24K-$60K/year | Catalog management |
 | **AWS Compute** (EMR, Kinesis) | $30K-$60K/year | Batch processing |
-| **Personnel** (1-2 data engineers) | N/A | Existing headcount |
+| **Personnel** (1-2 data engineers) | N/A | Existing headcount (add $150K-$180K/FTE per Worksheet A.6 for all-in comparison) |
 | **TOTAL** | **$774K-$1,020K/year** | A.6-modeled; vs. Splunk $1.6M+ (~50% savings) |
 
 **ROI**: 18-24 month payback, illustrative (A.6 model, vs. Splunk expansion cost avoided)
@@ -405,8 +405,8 @@ Patterns 1-4 map to the variants chapter's architect journeys (Jennifer, Marcus 
 | **Kinesis Streams** | $36K-$72K/year | 20 shards (~$3.6K) + PUT-payload units at 2-4 TB/day ingest (dominant cost) + extended retention |
 | **Glue ETL** | $24K-$48K/year | DPU-hours for transformations |
 | **Data Transfer** | $12K-$24K/year | Cross-region (if multi-region), VPC endpoints |
-| **QuickSight** | $12K-$24K/year | 50 users × $24/user/month |
-| **Personnel** (3-5 data engineers) | N/A | Existing headcount |
+| **QuickSight** | $14.4K/year | 50 Author users × $24/user/month (lower when split across Reader seats) |
+| **Personnel** (3-5 data engineers) | N/A | Existing headcount (add $150K-$180K/FTE per Worksheet A.6 for all-in comparison) |
 | **TOTAL** | **$408K-$816K/year** | A.6-modeled; vs. schema-on-read SIEM $1.5M-$4.4M/year at 2 TB/day (Worksheet A.6, Step 2); the $12M Splunk figure belongs to Pattern 4's 12 TB/day Marcus case (Ch.6), a different volume tier, not this pattern's |
 
 **ROI**: 12-18 month payback, illustrative (A.6 model, vs. Splunk expansion cost avoided)
@@ -563,7 +563,7 @@ Patterns 1-4 map to the variants chapter's architect journeys (Jennifer, Marcus 
 | **Trino (3 regions)** | $180K-$360K/year | Self-hosted clusters ($60K-$120K per region) |
 | **Denodo Platform** | $400K-$800K/year | Enterprise license + professional services; large multi-region/many-connector deployments (e.g. Appendix K.3) run higher, ~$1.8M/year |
 | **Network (VPN/DX)** | $60K-$120K/year | Cross-region connectivity |
-| **Personnel** (5+ data engineers) | N/A | Distributed team (1-2 per region) |
+| **Personnel** (5+ data engineers) | N/A | Distributed team, 1-2 per region (add $150K-$180K/FTE per Worksheet A.6 for all-in comparison) |
 | **TOTAL** | **$1.04M-$1.98M/year** | A.6-modeled; premium for multi-region complexity |
 
 **vs. Regional SIEM**: ~$4M-$8M/year on the A.6 model (Splunk EU + Splunk US + Splunk China ≈ 3× licensing, illustrative)
@@ -858,7 +858,7 @@ The tiers below are A.6-model outputs: the SIEM column derives from schema-on-re
 | **Spark (EMR/Databricks)** | $36K-$72K/year | Batch jobs (compaction), 2-4 hours daily |
 | **DuckDB** | $0/year | Open-source, Lambda execution cost only |
 | **S3 Storage** | $180K-$300K/year | 3 PB (hot + cold) |
-| **Personnel** (3-5 engineers) | N/A | Existing headcount |
+| **Personnel** (3-5 engineers) | N/A | Existing headcount (add $150K-$180K/FTE per Worksheet A.6 for all-in comparison) |
 | **TOTAL** | **$324K-$588K/year** | A.6-modeled; vs. single engine $800K-$1.2M (~50-75% savings, illustrative) |
 
 ---
@@ -1019,10 +1019,10 @@ Both examples below are illustrative arithmetic on A.6-model assumptions (assume
 **After Dremio Reflection**:
 - Refresh cost: $1.50/day (incremental, process new hour's data)
 - Query cost: $0.05 per query × 288 = $14.40/day
-- **Total cost**: $15.90/day, plus $200/month reflection storage
-- **Savings**: $128/day = **$46,720/year** for a single dashboard tile, before reflection storage
+- **Total cost**: $15.90/day ($14.40 query + $1.50 refresh), plus $200/month ($2.4K/year) reflection storage
+- **Savings**: $128.10/day = **$46,757/year** for a single dashboard tile, before reflection storage
 
-**ROI**: netting the $2.4K/year of reflection storage out of that gross figure leaves about **$44.3K/year**, roughly **18×** against the storage line
+**ROI**: netting the $2.4K/year of reflection storage out of that figure leaves about **$44.4K/year** in net annual savings, roughly **15×** the combined $2.95K/year refresh-and-storage cost of maintaining the reflection
 
 **Example 2: Threat Hunting (Pattern 5 Multi-Engine)**
 

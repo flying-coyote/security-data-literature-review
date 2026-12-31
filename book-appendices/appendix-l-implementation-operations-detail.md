@@ -159,7 +159,7 @@ When BU-C's compliance officer demanded proof at the month-5 audit, corporate IT
 
 The actual rollout across the seven BUs looked like this:
 
-| BU | Data Onboarded | Parallel Operation | SIEM Sunset | Total Timeline |
+| BU | Data Onboarded | Parallel Operation | SIEM Sunset | BU Parallel Duration |
 |--------------------------|------------------|-------------------|--------------|----------------|
 | BU-A (Pharma) | Month 1 | Months 2-10 | Month 10 | 9 months |
 | BU-D (Diagnostics) | Month 1 | Months 2-10 | Month 10 | 9 months |
@@ -169,7 +169,7 @@ The actual rollout across the seven BUs looked like this:
 | BU-H (Biologics) | Month 6 | Months 7-11 | Month 11 | 5 months |
 | BU-K (Vaccines) | Month 7 | Months 8-12 | Month 12 | 5 months |
 
-The individual BU timelines ranged from 5 to 9 months on BU-specific pacing, and the total program ran 12 months against the 6 to 9 an integrated org would take.
+Each BU's onboarding-to-sunset duration ranged from 5 to 9 months (for example, BU-K onboarded in Month 7 and sunset its legacy SIEM in Month 12, a 5-month parallel run), and the overall program completed in 12 calendar months against the 6 to 9 an integrated org would take.
 
 By month 12 the program landed against its targets:
 
@@ -181,7 +181,7 @@ By month 12 the program landed against its targets:
 | **Analyst adoption** | 90% | 94% | ✓ |
 | **Detection parity** | 100% | 100% | ✓ |
 
-The coalition came in at 58% BU-level participation, 7 of 12 BUs, which counted as success in a federated model where an integrated org would need 100%. That 58% is the achieved-adoption figure, distinct from the ~two-thirds required-buy-in threshold Chapter 7 models before the aggregate economics work. The five that stayed out each had a reason that wasn't opposition:
+The coalition came in at 58% BU-level participation, 7 of 12 BUs, which counted as success in a federated model where an integrated org would need 100%. That 58% is the achieved unit-count participation, and it cleared the $3M/year target because the seven participating BUs carried more than two-thirds of enterprise SIEM volume and renewal spend, satisfying the ~two-thirds economic volume threshold Chapter 7 models. The five that stayed out each had a reason that wasn't opposition:
 
 - BU-B needed an EU-only platform for GDPR data residency and pursued its own EU-specific solution,
 - BU-F runs on mainframe with no cloud migration approved and deferred 18 to 24 months,
@@ -207,7 +207,7 @@ Phase 2, months 4 through 9, takes 30% to 50% by replacing brittle point-to-poin
 - isolation agents per EDR with automated evidence collection, and
 - 10 to 15 custom integrations retired in favor of agent discovery.
 
-The milestone is 50% automation worth 2 to 3 hours saved per analyst per day, shown by cross-platform threat-hunt time (2 hours toward 30 seconds), parser creation (2 manual hours toward 2 automated minutes), and incident-response initiation (20 minutes toward 45 seconds).
+The milestone is 50% automation worth 2 to 3 hours saved per analyst per day, shown by cross-platform threat-hunt time (2 hours toward 30 seconds), parser creation (2 manual hours toward 2 automated minutes), and incident-response staging and evidence-pack assembly up to the human approval gate (20 minutes toward 45 seconds; destructive containment actions such as endpoint isolation stay human-approved in Phase 2 per Section L.6).
 
 Where Phase 2 swapped out the integrations, Phase 3 (months 10 through 15) goes after the coordination itself, replacing the human in the middle of multi-step work with multi-agent workflows, and the number moves from 50% to 65% across three workstreams:
 
@@ -225,10 +225,10 @@ By Phase 4 (months 16 through 18) most of the automatable work is already automa
 
 At 70% automation the operation runs at roughly 2.5× the efficiency it started with, the gain that lets 8 analysts cover what took 20. The illustrative ROI that follows from that headcount math, for a team and tooling spend in this range, is:
 ```
-Investment: $1.8M (18 months)
-Return:     $1.8M/year savings (analyst reduction)
-Payback:    12 months
-3-year ROI: $3.6M (200% return)
+Investment: $1.8M (across the 18-month build ramp)
+Return:     $1.8M/year steady-state savings (post-Month-18 run rate)
+Payback:    12 months at steady-state run rate (~30 months from Month 1 kickoff)
+3-year net: $3.6M over 3 steady-state years ($5.4M gross savings minus $1.8M build)
 ```
 
 ## L.6 Security Constraints on Agent Autonomy
@@ -273,7 +273,7 @@ Map these controls to the four-phase roadmap in Section L.5. Each phase should i
 
 **1. Input validation at every trust boundary.** The `gatewayUrl` pattern from the coding-agent disclosure above, where unvalidated input controls agent behavior, is the anti-pattern to design against, so every parameter that influences agent actions (tool selection, target systems, query scope) gets validated against an allowlist rather than a blocklist.
 
-**2. Sandboxing with defense-in-depth.** A single-token permission model fails on its own because the documented attack chains combine token theft with sandbox escape and privilege escalation, so agent execution environments should layer several containment mechanisms: container isolation, network segmentation, filesystem restrictions, and capability-based access control.
+**2. Sandboxing with defense-in-depth.** A single-token permission model fails on its own because the documented attack chains combine token theft with host command execution and privilege escalation, so agent execution environments should layer several containment mechanisms: container isolation, network segmentation, filesystem restrictions, and capability-based access control.
 
 **3. Explicit approval for unvalidated connections.** No agent should auto-connect to endpoints it hasn't been explicitly authorized to reach. This applies to MCP servers, API endpoints, and community-contributed tool integrations. Human approval gates for new connections prevent the supply chain attacks documented across marketplace ecosystems.
 
@@ -307,7 +307,7 @@ The following table maps agent capabilities to required security controls, groun
 
 | Agent Capability | Security Control Required | Evidence Source |
 |---|---|---|
-| **SIEM query access** | Read-only credentials, query audit logging, result size limits | OpenClaw token theft → RCE (CVE-2026-25253) |
+| **SIEM query access** | Read-only credentials, query audit logging, result size limits | Indirect prompt injection and tool-result exfiltration (arXiv:2601.10338; marketplace skill audits) |
 | **Endpoint isolation** | Human-in-the-loop for destructive actions, rollback capability | Documented skill-vulnerability findings in marketplace audits |
 | **Multi-agent coordination** | Agent-to-agent authentication, loop detection, circuit breakers | Empirical research: multi-day infinite loop, tens of thousands of tokens |
 | **MCP tool access** | Provenance verification, sandboxed execution, connection allowlists | Malicious-skill wave on ClawHub (OpenClaw marketplace) |

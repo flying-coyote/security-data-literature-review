@@ -335,7 +335,7 @@ Manually mapping security data source schemas to OCSF (v1.x; v1.10.0 as of 2026-
 
 **Time Multiplier Without LLM Assistance** (illustrative ranges from practitioner experience, not a benchmarked study; Tier C):
 - **Manual mapping**: roughly 2-4 hours per source (40 sources ≈ 80-160 hours)
-- **LLM-assisted**: roughly 15-20 minutes per source of mapping-plus-review time (40 sources ≈ 10-13 hours)
+- **LLM-assisted**: roughly 15-20 minutes per familiar source for initial prompt-and-diff review once the pattern is established (40 sources ≈ 10-13 hours on the mapping step alone, versus 100-150 minutes end-to-end for a new source once sample-fixture tests and detection-rule validation are included below)
 - **Roughly a 6-9× efficiency gain on the mapping step**, the CISA Zeek-OCSF project's own figure (Appendix F), from using an LLM to generate initial mappings with semantic validation on top, though the endpoints of the two estimates above would give a wider 6× to 16× and I'd rather carry the figure the project reported than that ratio
 
 ### Real-World Consequences
@@ -404,7 +404,7 @@ FROM crowdstrike_raw
 - **Total**: 100-150 minutes (vs. 2-4 hours manual), a total that includes the sample-data test and the detection-rule validation, which the manual figure does not, and which is why the calendar gain in the timeline above is nearer 2× than 6×
 
 **3. Iterative Refinement (Not Perfection)**:
-- An LLM gets most mappings right on the first pass in my experience (illustratively the large majority, not a measured rate), so start using the output immediately rather than holding it back for review
+- An LLM gets most common scalar fields right on the first pass in my experience (illustratively a majority on familiar schemas, not a measured benchmark rate; complex sources still need the data-health contract in Anti-Pattern #12), so move the draft straight into sample-fixture and record-count testing rather than waiting to hand-polish every optional field first
 - Refine the edge cases over time as detection rules surface them ("the rule didn't fire. Is that a field-mapping issue?")
 - Waiting for a perfect mapping costs you more than shipping a good-enough one and improving it, because the rule failures that tell you where the mapping is wrong only show up once the mappings are in use
 
@@ -449,7 +449,7 @@ The dollar figures in the three pitches below are an illustrative worked example
 
 **CFO Buy-In Pitch**:
 - **Cost savings**: "$400K annual platform cost vs. $1.2M schema-on-read SIEM renewal = **$800K annual savings** (67% reduction)"
-- **ROI timeline**: "18-month payback (pilot + migration investment $600K ÷ $400K annual savings = 1.5 years)"
+- **ROI timeline**: "9-month post-cutover license payback (pilot + migration investment $600K ÷ $800K annual license delta = 0.75 years once cut over; allow 18-24 months from kickoff once dual-run overlap and platform staffing from Worksheet A.6 are counted)"
 - **Risk mitigation**: "Open table format prevents vendor lock-in ($2M+ future switching cost avoided)"
 
 **SOC Manager Buy-In Pitch**:

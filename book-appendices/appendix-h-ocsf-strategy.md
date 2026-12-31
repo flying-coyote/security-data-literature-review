@@ -200,8 +200,8 @@ Cost calculation:
 | Testing and validation | $150K | $400K |
 | Dual-platform overlap (6-12 months) | $500K | $2M |
 | Training and adoption | $100K | $300K |
-| Project management + contingency (20%) | $390K | $935K |
-| **TOTAL MIGRATION COST** | **$2.3M** | **$5.61M** |
+| Project management + contingency (20%) | $387K | $935K |
+| **TOTAL MIGRATION COST** | **$2.32M** | **$5.61M** |
 
 **Timeline**: 12-24 months (depending on organization size, detection content volume, resource availability)
 
@@ -211,7 +211,7 @@ Cost calculation:
 - Technical debt from "quick and dirty" migrations (poor rule translations, incomplete coverage)
 - Opportunity cost (security team focused on migration vs new threat detection capabilities)
 
-**This is why the modeled institution stayed with Splunk**: a $6.9M migration dominated by content re-mapping, plus 18 months of degraded operations and the risk of detection gaps, was judged not worth it, even though switching to Sentinel would have lowered the annual license bill. That $6.9M sits above the $2.3M-$5.61M band in the table because the story and the layered model are describing operations of different sizes: the modeled institution carries 2,400 rules and 180 dashboards against the table's 2,000 and 150, and its six-month dual-platform overlap alone came to $2.1M where the table's overlap line tops out at $2M. So the two are the same cost shape scaled up rather than two competing estimates of one environment. What drove the decision was the switching cost and the disruption, with the recurring price pushing the other way the whole time. The sticker price is not trivial either, since the G-Cloud 14 published list (April 2024) puts Splunk Cloud platform plus Enterprise Security near $1,240/GB/day/year in the 2,000-4,999 GB/day band and about $1,196 in the 5,000-9,999 GB/day band above it; the switching cost outweighing even that recurring premium is exactly what makes the lock-in hold.
+**This is why the modeled institution stayed with Splunk**: a $6.9M migration dominated by content re-mapping, plus 18 months of degraded operations and the risk of detection gaps, was judged not worth it, even though switching to Sentinel would have lowered the annual license bill. That $6.9M sits above the $2.32M-$5.61M band in the table because the story and the layered model are describing operations of different sizes: the modeled institution carries 2,400 rules and 180 dashboards against the table's 2,000 and 150, and its six-month dual-platform overlap alone came to $2.1M where the table's overlap line tops out at $2M. So the two are the same cost shape scaled up rather than two competing estimates of one environment. What drove the decision was the switching cost and the disruption, with the recurring price pushing the other way the whole time. The sticker price is not trivial either, since the G-Cloud 14 published list (April 2024) puts Splunk Cloud platform plus Enterprise Security near $1,240/GB/day/year in the 2,000-4,999 GB/day band and about $1,196 in the 5,000-9,999 GB/day band above it; the switching cost outweighing even that recurring premium is exactly what makes the lock-in hold.
 
 ---
 
@@ -477,7 +477,7 @@ Coalition size and governance structure matter, but claims require production ev
 
 **Operational**:
 - Data engineering team: 3 FTE (AWS-focused)
-- SOC analysts: No retraining required (SQL queries, familiar from Splunk SPL background)
+- SOC analysts: Minimal formal classroom retraining reported in this SQL-fluent team (teams moving from pipe-delimited Splunk SPL without prior SQL fluency still require the 3-6 month proficiency ramp budgeted in Section H.1)
 - Maintenance: 4-6 hours/week (Dremio monitoring, Iceberg compaction, cost optimization)
 
 **OCSF-specific benefits**:
