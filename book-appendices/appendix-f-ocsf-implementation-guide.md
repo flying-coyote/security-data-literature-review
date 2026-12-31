@@ -76,36 +76,37 @@ ts, uid, id.orig_h, id.orig_p, id.resp_h, id.resp_p, proto, service, duration, o
 
 | Zeek Field | OCSF Field | Mapping Logic | Semantic Notes |
 |------------|------------|---------------|----------------|
-| `ts` | `time` | Unix timestamp → ISO 8601 | Direct conversion |
+| `ts` | `time` | Unix timestamp × 1000 → integer epoch ms (`timestamp_t`; put ISO 8601 in `time_dt`) | Epoch milliseconds (`long_t`) |
 | `id.orig_h` | `src_endpoint.ip` | String (IP address) | Originator = source |
 | `id.orig_p` | `src_endpoint.port` | Integer | Direct |
 | `id.resp_h` | `dst_endpoint.ip` | String (IP address) | Responder = destination |
 | `id.resp_p` | `dst_endpoint.port` | Integer | Direct |
 | `proto` | `connection_info.protocol_num` | Map: tcp=6, udp=17, icmp=1 | IANA protocol numbers |
-| `orig_bytes` | `traffic.bytes_in` | Long integer | **Semantic note**: `orig_bytes` = bytes FROM originator TO responder = ingress from perspective of destination |
-| `resp_bytes` | `traffic.bytes_out` | Long integer | **Semantic note**: `resp_bytes` = bytes FROM responder TO originator = egress from perspective of destination |
+| `orig_bytes` | `traffic.data_bytes_out` | Long integer | **Semantic note**: Zeek `orig_bytes` is Layer 4 payload FROM originator (source) TO responder (destination); map `orig_ip_bytes` to Layer 3 `traffic.bytes_out` |
+| `resp_bytes` | `traffic.data_bytes_in` | Long integer | **Semantic note**: Zeek `resp_bytes` is Layer 4 payload FROM responder (destination) TO originator (source); map `resp_ip_bytes` to Layer 3 `traffic.bytes_in` |
 
-**Python implementation** (simplified):
+**Python implementation** (simplified column projection; production OCSF events also require nested structs plus `activity_id`, `type_uid`, `severity_id`, and `metadata`):
 ```python
 import pandas as pd
-from datetime import datetime
 
 def zeek_conn_to_ocsf(zeek_df):
-    """Transform Zeek conn.log to OCSF Network Activity 4001"""
+    """Transform Zeek conn.log to OCSF Network Activity 4001 (partial projection)"""
 
     ocsf_df = pd.DataFrame({
         'class_uid': 4001,  # Network Activity
         'category_uid': 4,  # Network Activity category
-        'time': zeek_df['ts'].apply(lambda x: datetime.fromtimestamp(x).isoformat()),
+        'time': (zeek_df['ts'] * 1000).astype('int64'),  # OCSF timestamp_t: epoch ms
         'src_endpoint.ip': zeek_df['id.orig_h'],
         'src_endpoint.port': zeek_df['id.orig_p'],
         'dst_endpoint.ip': zeek_df['id.resp_h'],
         'dst_endpoint.port': zeek_df['id.resp_p'],
         'connection_info.protocol_num': zeek_df['proto'].map({'tcp': 6, 'udp': 17, 'icmp': 1}),
-        'traffic.bytes_in': zeek_df['orig_bytes'],
-        'traffic.bytes_out': zeek_df['resp_bytes'],
-        'traffic.packets_in': zeek_df['orig_pkts'],
-        'traffic.packets_out': zeek_df['resp_pkts']
+        'traffic.data_bytes_out': zeek_df['orig_bytes'],  # L4 payload src -> dst
+        'traffic.data_bytes_in': zeek_df['resp_bytes'],   # L4 payload dst -> src
+        'traffic.bytes_out': zeek_df['orig_ip_bytes'],    # L3 bytes src -> dst
+        'traffic.bytes_in': zeek_df['resp_ip_bytes'],     # L3 bytes dst -> src
+        'traffic.packets_out': zeek_df['orig_pkts'],
+        'traffic.packets_in': zeek_df['resp_pkts']
     })
 
     return ocsf_df
@@ -162,14 +163,16 @@ Source schema (Zeek conn.log):
 
 OCSF Network Activity schema reference:
 - class_uid: 4001 (Network Activity)
-- time: ISO 8601 timestamp
+- time: integer Unix epoch milliseconds (`timestamp_t`; optional ISO 8601 in `time_dt`)
 - src_endpoint.ip: Source IP address
 - src_endpoint.port: Source port
 - dst_endpoint.ip: Destination IP address
 - dst_endpoint.port: Destination port
 - connection_info.protocol_num: IANA protocol number (tcp=6, udp=17, icmp=1)
-- traffic.bytes_in: Bytes received by destination
-- traffic.bytes_out: Bytes sent by destination
+- traffic.bytes_out: Layer 3 bytes sent from source to destination
+- traffic.bytes_in: Layer 3 bytes sent from destination to source
+- traffic.data_bytes_out: Layer 4 payload bytes sent from source to destination
+- traffic.data_bytes_in: Layer 4 payload bytes sent from destination to source
 
 Requirements:
 1. Generate Power Query M code for transformation
@@ -205,11 +208,8 @@ let
     AddedClassUID = Table.AddColumn(RenamedSource, "class_uid", each 4001),
     AddedCategoryUID = Table.AddColumn(AddedClassUID, "category_uid", each 4),
 
-    // Time conversion (Unix timestamp → ISO 8601)
-    AddedTime = Table.AddColumn(AddedCategoryUID, "time", each
-        DateTime.ToText(#datetime(1970, 1, 1, 0, 0, 0) + #duration(0, 0, 0, [ts]), "yyyy-MM-ddTHH:mm:ss.fffZ"),
-        type text
-    ),
+    // Time conversion (Unix epoch seconds → integer epoch milliseconds)
+    AddedTime = Table.AddColumn(AddedCategoryUID, "time", each Int64.From(Number.Round([ts] * 1000)), Int64.Type),
 
     // Source endpoint mapping (Confidence: High - direct semantic match)
     AddedSrcIP = Table.AddColumn(AddedTime, "src_endpoint.ip", each [#"id.orig_h"], type text),
@@ -230,25 +230,20 @@ let
 
     // Traffic mapping (Confidence: Medium - semantic validation required)
     // SEMANTIC VALIDATION NOTE:
-    // Zeek "orig_bytes" = bytes FROM originator (source) TO responder (destination)
-    // OCSF "traffic.bytes_in" = bytes received BY the asset (from perspective of dst)
-    // Therefore: orig_bytes → bytes_in (bytes coming INTO destination)
-    //
-    // Zeek "resp_bytes" = bytes FROM responder (destination) TO originator (source)
-    // OCSF "traffic.bytes_out" = bytes sent BY the asset (from perspective of dst)
-    // Therefore: resp_bytes → bytes_out (bytes going OUT OF destination)
-    //
-    // PEER REVIEW REQUIRED: Verify semantic alignment matches your analysis requirements
-    AddedBytesIn = Table.AddColumn(AddedProtocol, "traffic.bytes_in", each [orig_bytes], Int64.Type),
-    AddedBytesOut = Table.AddColumn(AddedBytesIn, "traffic.bytes_out", each [resp_bytes], Int64.Type),
+    // OCSF defines bytes_out = source -> destination and bytes_in = destination -> source (Layer 3).
+    // OCSF defines data_bytes_out / data_bytes_in for Layer 4 payload bytes (excluding IP/transport headers).
+    // Zeek orig_bytes = Layer 4 payload originator (source) -> responder (destination) -> traffic.data_bytes_out
+    // Zeek resp_bytes = Layer 4 payload responder (destination) -> originator (source) -> traffic.data_bytes_in
+    AddedBytesOut = Table.AddColumn(AddedProtocol, "traffic.data_bytes_out", each [orig_bytes], Int64.Type),
+    AddedBytesIn = Table.AddColumn(AddedBytesOut, "traffic.data_bytes_in", each [resp_bytes], Int64.Type),
 
-    // Select final OCSF columns
-    SelectedColumns = Table.SelectColumns(AddedBytesOut,{
+    // Select partial OCSF columns (full compliance also requires nested structs, activity_id, type_uid, severity_id, metadata)
+    SelectedColumns = Table.SelectColumns(AddedBytesIn,{
         "class_uid", "category_uid", "time",
         "src_endpoint.ip", "src_endpoint.port",
         "dst_endpoint.ip", "dst_endpoint.port",
         "connection_info.protocol_num",
-        "traffic.bytes_in", "traffic.bytes_out"
+        "traffic.data_bytes_out", "traffic.data_bytes_in"
     })
 in
     SelectedColumns
@@ -259,12 +254,12 @@ in
 Security analyst reviews LLM-generated transformation in Excel Power Query editor:
 - Can see each transformation step (transparent)
 - Validates semantic alignment (especially flagged Medium/Low confidence fields)
-- Catches errors: "Wait, `orig_bytes` should map to `bytes_in`, but from whose perspective? Source or destination?"
+- Catches errors: "Wait, `orig_bytes` is Layer 4 payload from originator to responder, so it belongs in `traffic.data_bytes_out`, not Layer 3 `bytes_out` or reversed `bytes_in`."
 
 Semantic validation catches the majority of the mapping errors that do slip through (an illustrative figure of roughly 80-85% based on the CISA Zeek-OCSF project experience, not a formally published rate). It helps to keep the two numbers in this appendix straight, because they measure different denominators: the 95% is overall mapping accuracy across the whole transformation, while the 80-85% is the share of the remaining errors that semantic validation catches, so the two are complementary rather than competing.
-- Example error: LLM mapped Zeek `orig_bytes` → OCSF `traffic.bytes_out`, which is wrong because it should be `bytes_in`
-- Human reviewer: "Originator bytes = bytes FROM source = bytes TO destination = bytes IN from destination perspective"
-- Correction: `orig_bytes` → `traffic.bytes_in` ✓
+- Example error: LLM mapped Zeek `orig_bytes` (Layer 4 payload, originator to responder) to `traffic.bytes_out` (Layer 3) or reversed it to `traffic.bytes_in` (destination to source)
+- Human reviewer: "Originator maps to `src_endpoint`, so `orig_bytes` stays outbound as `data_bytes_out`, and `orig_ip_bytes` maps to `bytes_out`"
+- Correction: `orig_bytes` → `traffic.data_bytes_out` (and `orig_ip_bytes` → `traffic.bytes_out`) ✓
 
 **Step 5: Production Deployment**
 
@@ -314,17 +309,17 @@ Chapter 2 prices the same work at the better part of an engineer-year for a big 
 **Examples**:
 
 **AWS Security Lake** (the OCSF class names and UIDs below are spec facts, so verify each against the OCSF schema at schema.ocsf.io for the version you target, since UIDs drift between releases):
-- Natively ingests AWS sources in OCSF format:
-  - CloudTrail → OCSF API Activity (class_uid 6003)
+- Natively ingests AWS sources in OCSF format (stored directly as Apache Parquet backed by Apache Iceberg tables in customer S3 buckets):
+  - CloudTrail → OCSF API Activity (class_uid 6003), plus Authentication (3002) and IAM activity classes
   - VPC Flow Logs → OCSF Network Activity (4001)
-  - GuardDuty → OCSF Security Finding (2001)
+  - Security Hub (aggregating GuardDuty and other AWS findings) → OCSF Finding classes (legacy Security Finding 2001 was deprecated in OCSF v1.1.0 in favor of Detection Finding 2004 and sibling classes)
   - Route 53 DNS → OCSF DNS Activity (4003)
 - Third-party sources via OCSF custom source API
 
-**Splunk OCSF App**:
-- Bidirectional CIM ↔ OCSF mapping:
-  - Ingest OCSF → Auto-normalize to CIM (existing detection rules work)
-  - Export CIM → Transform to OCSF (cloud-native integrations)
+**OCSF-CIM Add-On for Splunk** (Splunkbase `#6841`):
+- Unidirectional search-time mapping (`OCSF → CIM` 5.x+ knowledge objects installed on search heads):
+  - Incoming OCSF events become compatible with Splunk CIM data models and Enterprise Security content
+  - Does not provide `CIM → OCSF` export
 
 **Pros**:
 - Quickest path to a working pipeline (no transformation development)
@@ -333,8 +328,8 @@ Chapter 2 prices the same work at the better part of an engineer-year for a big 
 
 **Cons**:
 - Limited customization (the vendor decides field mappings, and you cannot override them)
-- Black box: no transparency into the transformation logic, which fails FISMA audit requirements
-- Vendor lock-in risk, somewhat ironically: using AWS Security Lake OCSF creates an AWS dependency (mitigated if you export to an open table format like Apache Iceberg, where V3 features such as deletion vectors and row lineage have shipped and the V4 spec is still in flight)
+- Black box: limited customer control over internal transformation code (note that Amazon Security Lake itself holds FedRAMP High authorization in AWS GovCloud and FedRAMP Moderate in US East/West, so vendor-managed normalization does not automatically fail FISMA assessments)
+- Vendor lock-in risk, somewhat ironically: AWS Security Lake already stores Parquet/Iceberg tables in your S3 bucket (no separate Iceberg export is required), so the AWS dependency sits in Glue/Lake Formation catalog management and ingestion orchestration rather than closed storage format
 - Coverage gaps: the vendor maps common sources only, so custom and legacy apps still require manual mapping
 
 **Best for**: Standard log sources, fast POC, organizations without data engineering resources
@@ -364,19 +359,19 @@ Chapter 2 prices the same work at the better part of an engineer-year for a big 
 
 Field names deceive you if you trust them, because `bytes` in one schema does not mean the same thing as `bytes` in another without the semantic definition behind it, and the names look identical right up until a detection rule fires on the wrong direction of traffic.
 
-**Example failure**: Zeek conn.log → OCSF Network Activity
+**Example failure**: Zeek conn.log → OCSF Network Activity (direction and OSI-layer mismatch)
 
-**Naive name-based mapping** (wrong):
-- Zeek `orig_bytes` → OCSF `traffic.bytes_out` (both have "bytes", assume same)
+**Naive mapping** (wrong):
+- Zeek `orig_bytes` → OCSF `traffic.bytes_out` (both have "bytes", treated as Layer 3 total, or reversed to `bytes_in` under a false "asset = destination" assumption)
 
-**Semantic reality** (correct after validation):
-- Zeek `orig_bytes` = "bytes sent FROM originator (source) TO responder (destination)"
-- OCSF `traffic.bytes_out` = "bytes sent FROM the asset"
-- **Question**: What is "the asset" in OCSF Network Activity? Source or destination?
-- **OCSF definition**: Asset = destination (recipient of traffic)
-- **Therefore**: `orig_bytes` (bytes TO destination) = `traffic.bytes_in` (bytes received BY destination), NOT `bytes_out`
+**Semantic reality** (verified against OCSF `dictionary.json`):
+- Zeek `orig_bytes` = "payload bytes sent FROM originator (source) TO responder (destination), excluding IP/TCP headers"
+- OCSF `traffic.bytes_out` = "number of bytes sent from the source to the destination" (Layer 3, including IP headers)
+- OCSF `traffic.bytes_in` = "number of bytes sent from the destination to the source" (Layer 3, including IP headers)
+- OCSF `traffic.data_bytes_out` / `data_bytes_in` = Layer 4 payload bytes (excluding IP/transport headers)
+- **Therefore**: map `orig_bytes` → `traffic.data_bytes_out` and `resp_bytes` → `traffic.data_bytes_in` (and map Zeek `orig_ip_bytes` / `resp_ip_bytes` to `traffic.bytes_out` / `traffic.bytes_in`).
 
-**Without semantic validation**: Detection rule "alert on >1 GB outbound traffic" triggers on wrong field → false negatives (misses exfiltration) or false positives (alerts on download traffic).
+**Without semantic validation**: Detection rule "alert on >1 GB outbound traffic" either compares mismatched OSI layers (missing header overhead) or reverses ingress and egress entirely → false negatives (misses exfiltration) or false positives (alerts on download traffic).
 
 Comparing field DESCRIPTIONS rather than names is what catches most mapping errors before they reach production. Of the errors that survive the LLM pass, the CISA Zeek-OCSF project experience suggests semantic validation catches roughly 80-85% (Tier B, self-assessed), which is best read as an illustrative order-of-magnitude rather than a formally published rate.
 
@@ -399,26 +394,32 @@ resp_bytes (count): Bytes sent FROM responding endpoint TO originating endpoint.
 
 Read OCSF schema definitions (GitHub schema repository, JSON Schema docs).
 
-**OCSF Network Activity traffic object**:
+**OCSF Network Activity traffic object** (dictionary semantics):
 ```json
 {
   "traffic": {
     "bytes_in": {
-      "description": "The total number of bytes received by the endpoint",
-      "type": "long"
+      "description": "The number of bytes sent from the destination to the source.",
+      "type": "long_t"
     },
     "bytes_out": {
-      "description": "The total number of bytes sent by the endpoint",
-      "type": "long"
+      "description": "The number of bytes sent from the source to the destination.",
+      "type": "long_t"
+    },
+    "data_bytes_in": {
+      "description": "The number of data bytes sent from the destination to the source.",
+      "type": "long_t"
+    },
+    "data_bytes_out": {
+      "description": "The number of data bytes sent from the source to the destination.",
+      "type": "long_t"
     }
   }
 }
 ```
 
-**Key semantic question**: What is "the endpoint" in OCSF Network Activity?
-
-**Paraphrase of OCSF schema intent** (not a verbatim quotation; confirm against the live schema):
-> Network Activity describes communication between two endpoints. The `src_endpoint` field identifies the initiator (connection originator), and `dst_endpoint` identifies the responder (connection receiver). Traffic metrics are measured from the perspective of the destination endpoint.
+**Key semantic check**: Confirm both direction AND OSI layer against `dictionary.json`:
+> OCSF measures `bytes_out` from `src_endpoint` (originator) to `dst_endpoint` (responder) and `bytes_in` from `dst_endpoint` back to `src_endpoint`, typically at Layer 3. Payload-only counters such as Zeek `orig_bytes` and `resp_bytes` correspond to `data_bytes_out` and `data_bytes_in`, not `bytes_out` and `bytes_in`.
 
 **Step 3: Compare Semantics (Not Names)**
 
@@ -426,14 +427,15 @@ Create semantic alignment table:
 
 | Source Field | Source Semantic | OCSF Field | OCSF Semantic | Alignment |
 |--------------|----------------|------------|---------------|-----------|
-| `orig_bytes` | Bytes FROM originator TO responder | `traffic.bytes_in` | Bytes received BY endpoint (destination) | ✓ **MATCH**: Originator sends → Destination receives |
-| `orig_bytes` | Bytes FROM originator TO responder | `traffic.bytes_out` | Bytes sent BY endpoint (destination) | ✗ **MISMATCH**: Originator sends ≠ Destination sends |
-| `resp_bytes` | Bytes FROM responder TO originator | `traffic.bytes_out` | Bytes sent BY endpoint (destination) | ✓ **MATCH**: Responder (destination) sends |
-| `resp_bytes` | Bytes FROM responder TO originator | `traffic.bytes_in` | Bytes received BY endpoint (destination) | ✗ **MISMATCH**: Responder sends ≠ Destination receives |
+| `orig_bytes` | L4 payload FROM originator TO responder | `traffic.data_bytes_out` | L4 data bytes FROM source TO destination | ✓ **MATCH** |
+| `orig_bytes` | L4 payload FROM originator TO responder | `traffic.bytes_in` | L3 bytes FROM destination TO source | ✗ **MISMATCH**: reversed direction and wrong layer |
+| `resp_bytes` | L4 payload FROM responder TO originator | `traffic.data_bytes_in` | L4 data bytes FROM destination TO source | ✓ **MATCH** |
+| `orig_ip_bytes` | L3 bytes FROM originator TO responder | `traffic.bytes_out` | L3 bytes FROM source TO destination | ✓ **MATCH** |
+| `resp_ip_bytes` | L3 bytes FROM responder TO originator | `traffic.bytes_in` | L3 bytes FROM destination TO source | ✓ **MATCH** |
 
 **Correct mapping**:
-- `orig_bytes` → `traffic.bytes_in` ✓
-- `resp_bytes` → `traffic.bytes_out` ✓
+- `orig_bytes` → `traffic.data_bytes_out` (`orig_ip_bytes` → `traffic.bytes_out`) ✓
+- `resp_bytes` → `traffic.data_bytes_in` (`resp_ip_bytes` → `traffic.bytes_in`) ✓
 
 **Step 4: Flag Confidence Scores**
 
@@ -606,23 +608,23 @@ AddedFlags = Table.AddColumn(Source, "flag_ids", each
 **Option B: Map to Closest OCSF Field + Confidence Score**
 ```json
 {
-  "class_uid": 2001,  // Security Finding (closest approximation)
+  "class_uid": 2004,  // Detection Finding (Security Finding 2001 deprecated in OCSF v1.1.0)
   "finding_info": {
-    "title": "Zeek Protocol Anomaly: bad_TCP_checksum",
-    "src": "zeek_weird",
-    "confidence": 70  // Medium confidence mapping
-  }
+    "uid": "zeek-weird-0001",
+    "title": "Zeek Protocol Anomaly: bad_TCP_checksum"
+  },
+  "confidence_score": 70  // Top-level OCSF confidence score
 }
 ```
 
-**Pros**: Uses OCSF standard field
+**Pros**: Uses active OCSF Finding class (2004)
 **Cons**: Semantic mismatch (weird != security finding), requires interpretation
 
 **Option C: Propose OCSF Schema Extension** (Community contribution)
-1. Open GitHub issue in OCSF repository: "Proposal: Network Anomaly Event Class"
+1. Open GitHub issue or pull request in `ocsf/ocsf-schema` with DCO sign-off and a `changelog.d` entry
 2. Describe use case (Zeek weird.log, Suricata anomaly.log, etc.)
 3. Propose schema structure
-4. TSC evaluates (30-day RFC period)
+4. Obtain at least 3 approvals from `@ocsf/ocsf-maintainers` code owners to merge
 5. If approved, included in a future OCSF release
 
 **Pros**: Improves OCSF for entire community
@@ -675,12 +677,12 @@ For non-critical fields, accept they won't map to OCSF:
   "src_endpoint": {...},
   "observables": [
     {
-      "name": "HTTP Request",
-      "type_id": 23,  // URL observable
+      "name": "http_request.url.url_string",
+      "type_id": 6,  // URL String (scalar url_t; type_id 23 is the Uniform Resource Locator object)
       "value": "https://example.com/api/endpoint"
     },
     {
-      "name": "HTTP Method",
+      "name": "http_request.http_method",
       "type_id": 99,  // Other observable
       "value": "POST"
     }
@@ -690,7 +692,7 @@ For non-critical fields, accept they won't map to OCSF:
 
 **Use when**: Specific class lacks needed fields, but want to preserve details via observables
 
-**A query-portability cost rides along with this choice.** Putting detail into an `observables[]` list of structs is good for schema fidelity, but it quietly changes how portable the resulting hunt is across engines, and that is worth knowing before you commit a feed to it. I tested the natural OCSF observables question, "does any observable carry `type_id = 21`", against one byte-identical Parquet file with explicit ground-truth counts, giving each engine its fair best expression (Tier B, single machine; duckdb 1.5.3, datafusion 53.0.0, chdb 4.1.8, polars 1.41.2). Scalar struct access (`src_endpoint.port`, `dst_endpoint.ip`) and list cardinality (`len(observables)`) stayed portable, every engine read the same nested bytes and returned the same count, so the open read contract holds through one level of nesting. The list-of-struct field predicate is where it breaks. DuckDB (`list_filter` with a lambda), chDB (`arrayExists`), and Polars (`list.eval`) all expressed it and agreed on the count (250 for `type_id = 21`, 1000 for a value present in every row), but DataFusion 53.0.0 could not apply a per-element struct-field predicate inside a `WHERE` clause and errored with `Cannot access field at argument`, so the same hunt that runs on three engines does not run on the fourth without rewriting it as an `UNNEST` subquery. This is a concrete, measured reason teams flatten observables into their own columns or a side table before querying, trading some schema fidelity for query portability. The DataFusion result is a capability gap on this version rather than a law, so re-check it on upgrade.
+**A query-portability cost rides along with this choice.** Putting detail into an `observables[]` list of structs is good for schema fidelity, but it quietly changes how portable the resulting hunt is across engines, and that is worth knowing before you commit a feed to it. I tested the natural OCSF observables question, "does any observable carry `type_id = 21`", against one byte-identical Parquet file with explicit ground-truth counts, giving each engine its fair best expression (Tier B, single machine; duckdb 1.5.3, datafusion 53.0.0, chdb 4.1.8, polars 1.41.2). Scalar struct access (`src_endpoint.port`, `dst_endpoint.ip`) and list cardinality (expressed per dialect: `len()` in DuckDB, `length()` in chDB, `array_length()` in DataFusion, `.list.len()` in Polars) stayed portable in semantics, every engine read the same nested bytes and returned the same count, so the open read contract holds through one level of nesting. The list-of-struct field predicate is where it breaks. DuckDB (`list_filter` with a lambda), chDB (`arrayExists`), and Polars (`list.eval`) all expressed it and agreed on the count (250 for `type_id = 21`, 1000 for a value present in every row), but DataFusion 53.0.0 could not apply a per-element struct-field predicate inside a `WHERE` clause and errored with `Cannot access field at argument`, so the same hunt that runs on three engines does not run on the fourth without rewriting it as an `UNNEST` subquery. This is a concrete, measured reason teams flatten observables into their own columns or a side table before querying, trading some schema fidelity for query portability. The DataFusion result is a capability gap on this version rather than a law, so re-check it on upgrade.
 
 ---
 

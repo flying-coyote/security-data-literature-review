@@ -194,7 +194,7 @@ The full-text rows come from first-party runs (SDW Lab `zeek-flagship-rerun/resu
 
 Even teams using Trino for queries and Dremio for dashboards generally still run Spark for Iceberg table maintenance, because Spark exposes the full set of maintenance procedures while the alternatives cover only part of the job. Athena offers `OPTIMIZE` and `VACUUM`, Trino has its own `OPTIMIZE`, and Dremio can compact. But none of them matches Spark's complete coverage of compaction, snapshot expiration, orphan cleanup, and delete-file merging in one place.
 
-The spec side has been stable enough to plan against, since Iceberg's V3 features shipped through 2025 and the engines have broadly picked them up by mid-2026. The V4 spec, though, stays open as GitHub milestone #58, with no items merged into it since late 2025.
+The spec side has been stable enough to plan against, since Iceberg's V3 features shipped through 2025 and the engines have broadly picked them up by mid-2026. The V4 spec remains open as GitHub milestone #58, and PR #16025 (*V4 Adaptive Metadata Tree Spec Changes*) merged into `main` on 2026-10-14.
 
 ### I.2.1 The Maintenance Imperative
 
@@ -224,8 +224,8 @@ Row-level deletes (GDPR "right to erasure", PCI-DSS data minimization) create de
 | Engine | Maintenance procedures available | What is missing | Verdict |
 |--------|----------------------------------|-----------------|---------|
 | **Spark** | The whole set as native `CALL system.*` procedures: compaction (`rewrite_data_files`, bin-packed to a 512 MB target file size), snapshot expiration, orphan cleanup, and delete-file merging (`rewrite_position_delete_files`), with the file rewriting distributed across the cluster and ACID guarantees held throughout | Nothing in the maintenance set | The one engine covering all four operations in one place |
-| **Trino** | `ALTER TABLE ... EXECUTE optimize`, `optimize_manifests`, `expire_snapshots`, `remove_orphan_files`, and `drop_extended_stats`, plus INSERT, UPDATE, DELETE and MERGE through the read-write connector | No equivalent of Spark's `rewrite_position_delete_files`, so position delete files accumulate unmerged | Compaction, snapshot expiration and orphan cleanup are all there, so it does part of the maintenance job rather than none of it |
-| **Dremio** | `OPTIMIZE TABLE` compacts small files, splits oversized ones and cleans up fragmented manifests, while `VACUUM TABLE` and `VACUUM CATALOG` expire snapshots and remove orphaned metadata files; the Enterprise Catalog runs both on a schedule | Position-delete-file merging, and orphan data files, since the vacuum path targets orphaned metadata files instead | Query acceleration plus partial maintenance |
+| **Trino** | `ALTER TABLE ... EXECUTE optimize`, `optimize_manifests`, `expire_snapshots`, `remove_orphan_files`, and `drop_extended_stats`, plus INSERT, UPDATE, DELETE and MERGE through the read-write connector (`optimize` rewrites data files with attached delete files and removes those delete files) | No delete-to-delete compaction *without* rewriting data files (unlike Spark's `rewrite_position_delete_files`) | Compaction, snapshot expiration, orphan cleanup, and delete-file merging on data rewrite are all there |
+| **Dremio** | `OPTIMIZE TABLE` compacts small files, splits oversized ones, rewrites data files with attached position delete files (removing those deletes), and cleans up fragmented manifests, while `VACUUM TABLE` and `VACUUM CATALOG` expire snapshots and remove orphaned files; the Enterprise Catalog runs both on a schedule | No delete-to-delete compaction without data-file rewrite | Query acceleration plus core maintenance (including delete merging and orphan cleanup) |
 | **Snowflake** | Lifecycle maintenance, compaction included, on Snowflake-managed Iceberg tables, which write real Iceberg metadata to customer-owned object storage | Nothing on externally-managed Iceberg tables, which carry limited Snowflake platform support and no lifecycle management, so maintenance stays with whoever owns the catalog and the writer | Real Iceberg support whose maintenance answer turns on who holds the catalog |
 | **DuckDB** | Parquet writes for edge preprocessing (Section I.5), and Iceberg reads plus catalog-managed writes through the `iceberg` extension, which gained table creation and inserts against an attached Iceberg REST catalog in DuckDB v1.4.0 and MERGE INTO and V3 support by v1.5.3 | Compaction, snapshot expiration, orphan cleanup and delete-file merging, none of which the extension exposes through v1.5.3, and it is single-node besides, so it cannot compact TB-scale tables | Fine as an Iceberg reader and writer, while the maintenance work has to happen somewhere else |
 
@@ -391,7 +391,7 @@ ORDER BY ct.event_time DESC
 ### I.3.4 When NOT to Use Trino
 
 1. **High-frequency dashboard queries**: Trino rescans every time (no caching). SOC dashboard refreshing every 30 seconds = 1,920 wasteful full scans/day. Use Dremio Reflections (Section I.4).
-2. **Delete-file merging**: Trino runs `optimize`, `expire_snapshots` and `remove_orphan_files`, so it does part of the maintenance job, but it has no equivalent of Spark's `rewrite_position_delete_files`, so position delete files accumulate unmerged and that piece of maintenance still needs Spark (Section I.2.2).
+2. **Delete-file merging**: Trino `optimize` rewrites data files with attached delete files and clears them out (as does Dremio `OPTIMIZE TABLE`), so Spark's advantage is narrower than earlier drafts stated: standalone delete-to-delete compaction (`rewrite_position_delete_files`) without rewriting underlying data files, plus sort/Z-order layout and workload isolation (Section I.2.2).
 3. **Streaming ingestion** (<30 sec latency): Use Spark Streaming or Flink.
 4. **Complex ETL**: SQL-only, no PySpark libraries. Use Spark for ML/transformations.
 
@@ -656,7 +656,7 @@ Whether that superlinear scaling generalizes depends on query type and schema, a
 
 **Cost comparison** (petabyte-scale security data, from the TCO model in Appendix A (Worksheet A.6), which the manageability chapter, Chapter 1, points to; pricing as of Q4 2025):
 - **Schema-on-read SIEM**: roughly $620K-$870K per TB/day/year at the discounted full-stack rate of $620-870/GB/day/year (Appendix A, Worksheet A.6 Step 2), so about $6.2M-$8.7M/year at 10 TB/day, which A.6 marks infeasible
-- **Snowflake**: $23/TB/month storage + $2-$4/TB scanned (Section I.6.3: $38K/month for 10 TB/day)
+- **Snowflake**: $23/TB/month storage (US East base) + credit-based virtual warehouse compute ($2-$4/credit in base US AWS regions; per-second billing with a 60s startup minimum, not per-TB scanned; Section I.6.3 models an illustrative $38K/month comparison)
 - **ClickHouse + Iceberg hybrid**: $345-$6,900/month storage (depending on hot/cold ratio) + ~$3K compute
 - **Savings**: 75-95% vs traditional SIEM, 50-70% vs cloud data warehouse
 
@@ -706,11 +706,11 @@ Security schemas change frequently (new log sources, vendor updates, OCSF evolut
 | **Databricks MVs** | Full recompute | Full recompute | Full recompute |
 | **Dremio Reflections** | **INVALID** | INVALID | INVALID |
 
-Snowflake suspends ALL dependent materialized views on ANY column modification, including columns not referenced in the view.
+Snowflake suspends ALL dependent materialized views when existing base-table columns are modified or dropped (even if not referenced in the view); adding a new column does not suspend existing materialized views.
 
 **Failure Mode #3: Complex Queries Force Full Refresh**
 
-Incremental-view-maintenance theory has a result called the q-hierarchical dichotomy, which separates queries whose results can be updated incrementally from those that cannot. It shows that some patterns can't be maintained incrementally at all (Berkholz, Keppeler and Schweikardt, "Answering Conjunctive Queries under Updates", PODS 2017, arXiv:1702.06370; Tier A, and the dichotomy is proved for self-join-free conjunctive queries):
+Incremental-view-maintenance theory has a result called the q-hierarchical dichotomy, which separates queries whose results can be updated incrementally from those that cannot. It proves that for non-q-hierarchical self-join-free conjunctive queries, *simultaneous* sublinear single-tuple update time and sublinear-delay enumeration are impossible (it does not prove that $O(|\Delta|)$ incremental view maintenance is impossible in engines like Flink, Materialize, or DBSP) (Berkholz, Keppeler and Schweikardt, "Answering Conjunctive Queries under Updates", PODS 2017, arXiv:1702.06370; Tier A):
 
 | Query Pattern | Why Full Refresh Required |
 |---------------|---------------------------|
@@ -905,13 +905,13 @@ def lambda_handler(event, context):
 - Volume: 10 TB/day raw → 2 TB/day processed (**80% reduction**)
 - Storage: $6,900/month → $1,380/month (**$5,520/month savings**)
 - Query speed: 5-minute threat hunts → 1-minute threat hunts (**5× faster**)
-- Cost per Lambda execution: $0.0000167/invocation × 10,000 invocations/day = **~$0.17/day ≈ ~$5/month** (still net savings vs storing unfiltered)
+- Cost per Lambda execution: note `$0.0000166667` is AWS Lambda's **per-GB-second** duration rate, not per-invocation (`$0.20/1M requests`); parsing 1 GB/invocation in memory requires multi-GB RAM and tens of seconds per call, so treat the `~$5/month` figure below as un-reconciled against Section I.6.3's `$5,000/month` line (see repo CHANGELOG)
 
 Edge preprocessing trades compute cost (Lambda executions) for storage and query cost savings. At CloudTrail scale (TB/day) the storage plus query savings dwarf the compute cost.
 
 ### I.5.3 VPC Flow Logs Aggregation
 
-**Problem**: AWS VPC Flow Logs generate 50-200× more data than CloudTrail (every network packet = 1 log entry).
+**Problem**: AWS VPC Flow Logs generate much more volume than CloudTrail (note: VPC Flow Logs are already 5-tuple flow records aggregated over 60s or 600s intervals with pre-summed `packets` and `bytes` columns, not per-packet captures, so re-bucketing by minute does not yield a 200× packet-to-connection reduction).
 
 **Without aggregation**:
 - Raw volume: 100 TB/day
@@ -1025,8 +1025,8 @@ The candidates are best read not as competing feature lists but as different bet
 | Candidate | The architectural bet | Production validation | Security-workload validation | Core-path verdict |
 |---|---|---|---|---|
 | **Kafka + Iceberg**, incl. Tableflow-style managed materialization | Separation of concerns: an ephemeral row-ordered log, a columnar table for years of retention, and a paid-for materialization layer between them | Netflix at ~5 PB/day (Tier C, vendor-ecosystem meetup presentation) and Okta querying 7.5 trillion records (Tier B, practitioner account); Kafka Connect Iceberg Sink at 1,500+ GitHub stars with a conservative 50+ production users | Documented production patterns for EDR telemetry, network flow, and cloud audit logs (Tier B) | **The default.** Migration from plain Kafka is additive and reversible: 2–4 week single-source pilot, 3–6 months full |
-| **Apache Fluss** | Hybrid tiered storage: hot data on local SSD, cold on object storage, the client stitches the two at read time | Apache Incubator, pre-1.0 as of early 2026; one named deployment (Alibaba, >1 PB); the claimed 80% cost reduction is single-vendor and unverified (Tier C) | None public; the behavioral-analytics fit is theoretical | **Monitor.** Watch for Apache graduation plus three or more non-Alibaba deployments; migration is an all-or-nothing cutover, 6–12 months, high risk |
-| **RisingWave** | Stateless compute over shared storage (the Hummock LSM layer on S3), PostgreSQL-compatible SQL, sub-second-fresh materialized views with native Iceberg writes | Open-sourced 2020, $36M Series A 2022; named references Atome (fraud detection, sub-second) and CVTE (manufacturing) (Tier C, vendor-published named cases); the "1,000+ organizations" figure is an unverified vendor number | Fraud and audit-log analysis validated; no disclosed Fortune 500 security customer and no SIEM-scale benchmark with published methodology | **Pilot-eligible** for greenfield, SQL-first teams whose highest-value use is materialized-view analytics; pilot at ~10% of volume for 3–6 months before trusting it further |
+| **Apache Fluss** | Hybrid tiered storage: hot data on local SSD, cold on object storage, the client stitches the two at read time | Graduated to Apache Top-Level Project (announced August 6, 2026) after entering incubation June 2025; one named deployment (Alibaba, >1 PB); the claimed 80% cost reduction is single-vendor and unverified (Tier C) | None public; the behavioral-analytics fit is theoretical | **Monitor.** Watch for three or more non-Alibaba deployments; migration is an all-or-nothing cutover, 6–12 months, high risk |
+| **RisingWave** | Stateless compute over shared storage (the Hummock LSM layer on S3), PostgreSQL-compatible SQL, sub-second-fresh materialized views with native Iceberg writes | Open-sourced April 2022 (company founded 2021), $36M Series A 2022; named references Atome (fraud detection, sub-second) and CVTE (manufacturing) (Tier C, vendor-published named cases); the "1,000+ organizations" figure is an unverified vendor number | Fraud and audit-log analysis validated; no disclosed Fortune 500 security customer and no SIEM-scale benchmark with published methodology | **Pilot-eligible** for greenfield, SQL-first teams whose highest-value use is materialized-view analytics; pilot at ~10% of volume for 3–6 months before trusting it further |
 | **NATS JetStream** | The minimal-footprint log: a single Go binary, sub-second startup, 1–4 GB memory where Kafka wants far more | CNCF incubating, 40K+ GitHub stars; Synadia's named customers include Walmart, Rivian, and FinecoBank (Tier B, vendor announcement) | None, and the durability evidence runs the other way: Jepsen's December 2025 analysis of v2.12.1 (Tier A, independent) measured 14.1% acknowledged-message loss on coordinated power failure, 49.7% from a single-bit corruption on one of five nodes (the report's own counts are 679,153 acknowledged writes lost of 1,367,069), and up to 78% on individual nodes under split-brain, against a 2-minute default deferred fsync | **Disqualified for the core path** on durability evidence; defensible only as an edge collector that forwards immediately to a durable store |
 | **Spark Real-Time Mode** | Batch-streaming convergence: the same API that runs batch jobs runs streaming, with Structured Streaming's micro-batch latency removed | GA on Databricks 2026-03-19 (DBR 16.4+); the stateful mode was Databricks-proprietary until open-source Spark 4.3.0 (2026-10-30) shipped stateful queries for streaming aggregation, `dropDuplicates` and Scala/Java `transformWithState`, while open-source Spark 4.1 and 4.2 carry only the stateless-transform subset (checked 2026-11-25); no named production deployments as of early 2026 (Tier B/C) | None; no independent benchmark against Flink or RisingWave on security workloads | **Pilot-eligible for teams whose engine is already Spark**, on Databricks or on open-source Spark 4.3.0 or later, for aggregation- and dedup-shaped detections; stream-stream joins and PySpark arbitrary state are not yet supported in Real-Time Mode; self-managed teams that write Iceberg from the same Spark 4.3 cluster wait on an Iceberg Spark 4.3 runtime, which Maven Central does not carry as of 2026-11-25 (subject to change) |
 

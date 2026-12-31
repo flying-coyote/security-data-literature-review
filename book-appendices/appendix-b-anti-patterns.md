@@ -47,7 +47,7 @@ The failure is a mismatch between technology complexity and team capacity. Bleed
 - Start with Worksheet A.2: Organizational Constraints Assessment
 - **Team capacity** (0-1 engineers) → Managed services only, not self-hosted Trino/Spark
 - **Budget constraints** ($300K-$500K) → Eliminates vendors with prohibitive pricing
-- **Compliance mandates** (HIPAA on-prem) → Eliminates cloud-only solutions
+- **Compliance mandates** (internal policy requiring on-prem PHI; HIPAA itself permits cloud ePHI storage/processing under a signed BAA) → Eliminates cloud-only solutions
 
 **2. Pilot with ACTUAL Team** (not just architect):
 - Have SOC analysts operate platform during POC (Worksheet A.5)
@@ -78,7 +78,7 @@ Building infrastructure for 10× future scale when current scale is 1/10th, resu
 
 ### Why It Fails
 
-Operational complexity scales with the infrastructure you stand up, not with the load you actually put on it. A 15-broker Kafka cluster takes the same maintenance effort as a 3-broker cluster (the upgrades, the monitoring, the troubleshooting are all the same) so the extra brokers buy you nothing but more to keep alive, and complex architectures accumulate technical debt faster than simple ones, which means the team ends up spending its time maintaining unused capacity instead of improving security operations.
+Operational complexity scales with the infrastructure you stand up, not with the load you actually put on it. A 15-broker Kafka cluster carries higher operational overhead than a 3-broker cluster (sequential rolling upgrades, partition leadership rebalancing, and broker/disk failure frequency all scale with broker count), so the extra brokers buy unused capacity and more to keep alive, and complex architectures accumulate technical debt faster than simple ones, which means the team ends up spending its time maintaining unused capacity instead of improving security operations.
 
 The cost side is just as direct. You pay for 10× capacity you don't use, with cloud compute running 24/7 at 10% utilization, when the whole point of cloud pricing is that you pay for what you run and scale up when you need it rather than pre-provisioning for a future that may not arrive.
 
@@ -125,7 +125,7 @@ Adopting proprietary data formats, query languages, or schemas without consideri
 
 **Symptoms**:
 - "Splunk CIM works fine, why think about OCSF?" (Ignoring schema lock-in, Appendix H)
-- Building 2,000+ detection rules in vendor-specific query language (SPL, KQL, Chronicle)
+- Building 2,000+ detection rules in vendor-specific query language (SPL, KQL, YARA-L 2.0 in Google SecOps)
 - Storing 7 years of security data in proprietary format (Splunk tsidx, Elasticsearch Lucene indices)
 - "We'll never switch vendors" assumption (famous last words before budget cuts or acquisition)
 
@@ -147,7 +147,7 @@ The strategic exposure is harder to put a number on but just as real. The vendor
 ### Prevention Strategies
 
 **1. Open Table Format Requirement** (Tier 1 Mandatory, Worksheet A.1):
-- Apache Iceberg (V3 spec or later) or Delta Lake, vendor-neutral, multi-engine read/write
+- Apache Iceberg (Format V2 as the universal multi-engine baseline; V3 only where every engine supports it) or Delta Lake, vendor-neutral, multi-engine read/write
 - Rule out Splunk tsidx, Elasticsearch indices, and other proprietary formats, because they pin you to a single reader
 - The payoff is data portability: you can change query engines without migrating the data
 
@@ -195,7 +195,7 @@ Forcing all security workloads through single query engine when different worklo
 
 ### Why It Fails
 
-The workloads conflict with one another. Real-time dashboards need sub-second query latency, which is ClickHouse or Dremio Reflections territory; threat hunting needs a full-table scan across billions of rows, which is Trino MPP and is not built for sub-second response; and table maintenance (compaction, snapshot expiration) needs Spark, which Trino can't do at all. A single engine has to compromise across all three, so nobody gets the performance their workload actually wants.
+The workloads conflict with one another. Real-time dashboards need sub-second query latency, which is ClickHouse or Dremio Reflections territory; threat hunting needs a full-table scan across billions of rows, which is Trino MPP and is not built for sub-second response; and table maintenance (compaction, snapshot expiration, orphan cleanup) can run on Spark, Trino (`optimize`, `expire_snapshots`, `remove_orphan_files`), or Dremio (`OPTIMIZE TABLE`, `VACUUM TABLE`), so the reason to add Spark is workload isolation or specialized sort/Z-order features rather than Trino lacking compaction entirely. A single engine has to compromise across all three, so nobody gets the performance their workload actually wants.
 
 ClickHouse tuned for real-time gets expensive when you point it at billion-row threat-hunting scans; Trino tuned for ad-hoc queries lacks the dashboard-optimized caching that Dremio Reflections provides; and Spark tuned for batch gives analysts a poor interactive experience, leaving them waiting minutes for a result, so the cost follows the same logic as the performance, since each engine is good at the thing it was built for and a poor fit for the things it wasn't.
 
@@ -221,7 +221,7 @@ def route_query(query_metadata):
     if query_metadata['frequency'] == 'high' and query_metadata['source'] == 'dashboard':
         return 'dremio'
 
-    # Table maintenance → Spark (ONLY engine supporting Iceberg compaction)
+    # Table maintenance → Spark (or Trino/Dremio; Spark isolates heavy compaction and adds sort/Z-order)
     elif query_metadata['workload_type'] == 'iceberg_maintenance':
         return 'spark'
 
@@ -382,7 +382,7 @@ OUTPUT FORMAT:
 
 SELECT
     -- High confidence mappings (95%+)
-    event_simpleName as activity_name,
+    event_simpleName as metadata_event_code,  -- map to activity_id/type_uid; avoid unquoted dotted aliases
     aid as device.uid,
     ComputerName as device.hostname,
 
@@ -444,7 +444,7 @@ The dollar figures in the three pitches below are an illustrative worked example
 
 **CISO Buy-In Pitch**:
 - **Risk reduction**: "90-day queryable retention closes forensic blind spots (current: 30-day limitation)"
-- **Compliance**: "7-year immutable audit trail meets FINRA requirements (current: archived but not queryable)"
+- **Compliance**: "6-year immutable audit trail meets FINRA Rule 4511(b) / SEC Rule 17a-4(f) requirements for regulated books and records (3 years for many records under 17a-4(b); does not mandate live SQL queryability of raw SOC logs)"
 - **Threat detection improvement**: "Multi-source correlation enables lateral movement detection (current: single-source alerts only)"
 
 **CFO Buy-In Pitch**:
@@ -543,7 +543,7 @@ SELECT
     COUNT(*) as query_count,
     SUM(data_scanned_bytes) / 1e12 as total_tb_scanned
 FROM trino_query_logs
-WHERE query_start_time >= CURRENT_DATE - 30
+WHERE query_start_time >= CURRENT_DATE - INTERVAL '30' DAY
 GROUP BY 1
 ORDER BY 1 DESC
 ```
@@ -596,7 +596,7 @@ spark.sql("""
 
 | Issue | Diagnosis | Resolution |
 |-------|-----------|------------|
-| Queries timing out (>5 min) | Check file count (`SHOW TABLE EXTENDED security.cloudtrail PARTITION`) | Run compaction if >1,000 files per partition |
+| Queries timing out (>5 min) | Check file count (`SELECT partition, file_count FROM catalog.security.cloudtrail.partitions`) | Run compaction if >1,000 files per partition |
 | Cost spike (daily cost >$2K) | Check slow query log (queries scanning >500 GB) | Identify user/dashboard, optimize query (add partition filter) |
 | Dashboard slow to load (>10 sec) | Check Dremio Reflections (enabled for this query?) | Create/refresh Reflection if missing/stale |
 
@@ -610,7 +610,7 @@ An organization adopts a commercial pipeline platform (Cribl Stream, an observab
 
 **Symptom Quotes**:
 - "Our pipeline license went from $800K to $2.4M after the vendor got acquired. Can we switch to Tenzir?" (Answer: $680K rewrite, 6-month timeline)
-- "We have 600 Cribl Packs, none documented. How do we migrate to open-source Logstash?" (Answer: Manual reverse-engineering, 40% semantic loss risk)
+- "We have 600 Cribl Packs, none documented. How do we migrate to Apache-2.0 `logstash-oss`?" (Answer: Manual reverse-engineering, 40% semantic loss risk)
 - "Our S3 bucket only has normalized data, so if we leave the pipeline vendor, we lose raw logs for re-processing"
 
 ### Why It Fails
@@ -654,7 +654,8 @@ Use OCSF as the portability layer, so the transformation logic stays vendor-agno
 // This OCSF mapping can be re-created in Tenzir or Logstash
 {
   "class_uid": 3002,  // Authentication: Logon
-  "activity_id": _raw.auth_result == "success" ? 1 : 2,
+  "activity_id": 1,  // 1 = Logon; 2 = Logoff (not failure)
+  "status_id": _raw.auth_result == "success" ? 1 : 2,  // 1 = Success, 2 = Failure
   "actor": {
     "user": {"name": _raw.user_id},
     "session": {"uid": _raw.session_id}
@@ -728,7 +729,7 @@ Not all pipelines need commercial vendor:
 
 | Data Volume | Use Case | Recommended Pipeline | Rationale |
 |-------------|----------|---------------------|-----------|
-| **<500 GB/day** | Simple log shipping (1-3 destinations) | Logstash / Vector (OSS) | Volume doesn't justify commercial route-by-value economics |
+| **<500 GB/day** | Simple log shipping (1-3 destinations) | `logstash-oss` / Vector (OSS) | Volume doesn't justify commercial route-by-value economics |
 | **500 GB - 5 TB/day** | Route-by-value (SIEM + lake + archive) | Cribl or Tenzir (open-core) | Route-by-value economics (illustratively 70-90% cost savings vs. SIEM-only ingestion; see Appendix A.6) justify vendor, OCSF mitigates lock-in |
 | **5-50 TB/day** | Complex routing + OCSF normalization | Cribl (enterprise) | Scale requires enterprise support, accept vendor with OCSF + raw preservation |
 
@@ -796,7 +797,7 @@ Ingesting raw security telemetry (CloudTrail, VPC Flow Logs, DNS logs) without f
 
 **Symptoms** (the volume figures here are illustrative, directional):
 - CloudTrail storage dominated by read-only "Get/List/Describe" operations (illustratively ~80% of volume, low security value)
-- VPC Flow Logs at packet-level granularity (illustratively 100 TB/day when 500 GB/day aggregated would suffice)
+- Unaggregated or high-frequency VPC Flow Logs (note: VPC Flow Logs are already 5-tuple flow records aggregated over 60s or 600s windows, not per-packet captures, though rolling up ephemeral-port/window chatter still trims volume)
 - Threat hunt queries taking 5-30 minutes instead of 1-5 minutes
 
 ### Why It Fails
@@ -810,7 +811,7 @@ At TB/day scale the volume overwhelms the economics, because storing and queryin
 
 ### Prevention Strategies
 
-Deploy DuckDB Lambda for CloudTrail filtering to exclude read-only operations (illustratively 80% volume reduction, directional). Aggregate VPC Flow Logs to connection-level summaries rather than packet-level (illustratively a 200× reduction, directional). Keep raw data in S3 Glacier for forensics, and preprocess only what enters the lakehouse. A useful decision rule of thumb: if raw data volume is several times larger than the subset that carries security value, edge preprocessing tends to pay for itself quickly.
+Deploy edge filtering selectively for high-volume, low-signal CloudTrail events (avoid blanket dropping `Get`/`List`/`Describe` calls, which blinds MITRE ATT&CK discovery/collection detections such as `T1580`/`T1530`/`T1552`, and note CloudTrail natively filters read-only vs. write-only management events). Roll up VPC Flow Logs across windows or ephemeral ports (modest reduction, not a 200× packet-to-flow drop, since VPC Flow Logs are already aggregated 5-tuple records). Keep raw data in S3 Glacier for forensics, and preprocess only what enters the lakehouse. A useful decision rule of thumb: if raw data volume is several times larger than the subset that carries security value, edge preprocessing tends to pay for itself quickly.
 
 See Appendix I, Section I.5 for implementation patterns and code examples.
 

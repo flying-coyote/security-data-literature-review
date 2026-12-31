@@ -53,7 +53,7 @@ One caveat on where the catalog/Index layer earns its place: at the single-node 
 
 Each pattern below represents a different combination of these components, optimized for specific organizational constraints. The five patterns form a spectrum from fully monolithic (Pattern 4: Traditional SIEM) to fully composable (Pattern 5: MOAR Multi-Engine).
 
-One condition keeps the interchangeability claim narrow: it holds only when encryption stays *outside* the open file format. Parquet's own modular encryption (PME) ties an encrypted file to the library that wrote it; in lab testing, a PME-encrypted file produced by one reader was unreadable by DuckDB, Polars, DataFusion, and ClickHouse, so encrypting inside the file silently revokes the swap-any-engine property the layer model depends on (Principle 1's "swap Trino for Dremio" test fails outright). For regulated data that must be encrypted at rest, encrypt at the volume or object-store layer (SSE-S3/SSE-KMS, dm-crypt, LUKS) so the bytes the engines read stay portable, rather than inside the Parquet file, or accept that the encrypting engine becomes the only one that can read the data.
+One condition keeps the interchangeability claim narrow: uniform Parquet Modular Encryption (PME) is an open Apache Parquet spec (DuckDB `>=0.10` reads it via `PRAGMA add_parquet_key`, and PyArrow/Spark read it too), so the practical caveat is KMS integration and uneven per-column or catalog support rather than files being unreadable outside the writer. For regulated data that must be encrypted at rest, encrypting at the volume or object-store layer (SSE-S3/SSE-KMS, dm-crypt, LUKS) still gives the broadest engine compatibility across readers that lack PME configuration.
 
 ### Production Validation
 
@@ -92,9 +92,9 @@ $ ./moar swap-router   # R — router: one raw Okta event → three normalizers
 
 *Figure C-1. The swap verbs run live on the reference stack (single-host, Tier B): the answer does not move when the store, the router, or the engine is swapped. This is the reversibility claim measured, not asserted.*
 
-The honest part is how unevenly that claim is backed, and the layers are not equal. The **engine layer is the one I have actually pressure-tested for answer-equivalence** rather than asserted it, and it's the one where the gate earns its keep. A broader run across twelve publishable Parquet readers on byte-identical data found ten correct and two silently wrong as it was run in June 2026, with engines selected by distinct reader because the divergence lives in the Parquet reader rather than the engine wrapped around it. The two were a version-scoped chDB Bloom-filter undercount that reproduced with the Parquet row-group structure rather than at one fixed scale (at 10M rows under `ROW_GROUP_SIZE` 12288 as well as at 100M) and was fixed in the next point release (wrong on chDB 4.1.8, correct on 4.1.9), and a fastparquet `PLAIN_DICTIONARY` decode bug still live on the latest version (2026.5.0), which is why the same finding is stated as ten correct and two wrong when it is dated to the run and as eleven and one when it is dated to current libraries, the reading Appendix I and the trustworthy-data chapter's cross-engine figure lead with, so on the engine layer answer-equivalence is a measured, mechanism-isolated finding (SDW Lab, `clickhouse-vs-duckdb/results/MULTI-ENGINE-CORRECTNESS.md`, first-party Tier B; see Appendix I.1.5 and `H-ENGINE-ANSWER-EQUIVALENCE-01`), and the lesson is that a fast engine can return a wrong answer with no error, so the cross-engine check is a standing control, not optional ceremony. The other four layers, store and catalog and table format and router, I verify with a swap-and-confirm demonstration (one batch through each alternative, answer held constant) and otherwise rest on the open-format contract: the same Parquet bytes flow through, so a different store or catalog or router is reading or writing the same data, and the answer should not move. I have not run those layers through the same characterized at-scale, multi-implementation divergence probe that found the engine bugs, so the accurate statement is *answer-equivalence verified for the engine layer; the store, catalog, format, and router swaps are confirmed on a single batch and otherwise asserted from the open-format contract.* The reason the engine layer needed more than the contract is that an open table format guarantees every engine can *read* the bytes, not that two engines compute the *same answer* over them (the divergence lives in the read path rather than in the file), which is exactly where a swap can pass the "it runs" test and still be wrong.
+The honest part is how unevenly that claim is backed, and the layers are not equal. The **engine layer is the one I have actually pressure-tested for answer-equivalence** rather than asserted it, and it's the one where the gate earns its keep. A broader run across twelve publishable Parquet readers on byte-identical data found ten correct and two silently wrong as it was run in June 2026, with engines selected by distinct reader because the divergence lives in the Parquet reader rather than the engine wrapped around it. The two were a version-scoped chDB Bloom-filter undercount that reproduced with the Parquet row-group structure rather than at one fixed scale (at 10M rows under `ROW_GROUP_SIZE` 12288 as well as at 100M) and was fixed in the next point release (wrong on chDB 4.1.8, correct on 4.1.9), and a `fastparquet` `PLAIN_DICTIONARY` decode bug observed on `2026.5.0` (note `fastparquet` was retired in March 2026 after pandas 3.0 adopted `pyarrow` explicitly, though `2026.5.0` is no longer its latest PyPI release), which is why the same finding is stated as ten correct and two wrong when it is dated to the run and as eleven and one when it is dated to current libraries, the reading Appendix I and the trustworthy-data chapter's cross-engine figure lead with, so on the engine layer answer-equivalence is a measured, mechanism-isolated finding (SDW Lab, `clickhouse-vs-duckdb/results/MULTI-ENGINE-CORRECTNESS.md`, first-party Tier B; see Appendix I.1.5 and `H-ENGINE-ANSWER-EQUIVALENCE-01`), and the lesson is that a fast engine can return a wrong answer with no error, so the cross-engine check is a standing control, not optional ceremony. The other four layers, store and catalog and table format and router, I verify with a swap-and-confirm demonstration (one batch through each alternative, answer held constant) and otherwise rest on the open-format contract: the same Parquet bytes flow through, so a different store or catalog or router is reading or writing the same data, and the answer should not move. I have not run those layers through the same characterized at-scale, multi-implementation divergence probe that found the engine bugs, so the accurate statement is *answer-equivalence verified for the engine layer; the store, catalog, format, and router swaps are confirmed on a single batch and otherwise asserted from the open-format contract.* The reason the engine layer needed more than the contract is that an open table format guarantees every engine can *read* the bytes, not that two engines compute the *same answer* over them (the divergence lives in the read path rather than in the file), which is exactly where a swap can pass the "it runs" test and still be wrong.
 
-One file-format facet to track sits a layer below the table format: Vortex (now a Linux Foundation project, installable as `vortex-data`) claims large read speedups over Parquet. Measured against zstd-Parquet on an OCSF corpus, the gain was real but single-digit (roughly 1.7–2.6× on a full decode, 3.3–4× on a needle) rather than the headline 10–100×, with a scale-dependent footprint and identical answers. That first pass timed each format through its own reader, so a December 2026 re-run put DuckDB over both formats at a million rows (SDW Lab `ocsf-vortex-format/results-common-engine-2026-12-05/RESULTS-common-engine-2026-12-05.md`, Tier B, single host, pre-registered). The full-scan edge held at 1.87× on DuckDB 1.5.3 and 1.53× on 2.0.1, so it belongs at least partly to the format and not only to the reader, while the needle edge shrank to 1.62× on 1.5.3 and to 1.12× on 2.0.1, where the gap sits inside run-to-run variation and can't be called. Under DuckDB's writers Vortex was 28% to 33% larger and roughly 1.8× to 1.9× slower to write, so the figures are bound to engine version and query shape. It is not yet an Iceberg data file format (Iceberg 1.11.0 shipped the pluggable File Format API, but the Vortex plugin is still open), so for now it is a standalone datapoint, a candidate third answer to the read-speed question alongside the V4 metadata work and DuckLake if that plugin lands.
+One file-format facet to track sits a layer below the table format: Vortex (now a Linux Foundation project, installable as `vortex-data`) claims large read speedups over Parquet. Measured against zstd-Parquet on an OCSF corpus, the gain was real but single-digit (roughly 1.7–2.6× on a full decode, 3.3–4× on a needle) rather than the headline 10–100×, with a scale-dependent footprint and identical answers. That first pass timed each format through its own reader, so a December 2026 re-run put DuckDB over both formats at a million rows (SDW Lab `ocsf-vortex-format/results-common-engine-2026-12-05/RESULTS-common-engine-2026-12-05.md`, Tier B, single host, pre-registered). The full-scan edge held at 1.87× on DuckDB 1.5.3 and 1.53× on 2.0.1, so it belongs at least partly to the format and not only to the reader, while the needle edge shrank to 1.62× on 1.5.3 and to 1.12× on 2.0.1, where the gap sits inside run-to-run variation and can't be called. Under DuckDB's writers Vortex was 28% to 33% larger and roughly 1.8× to 1.9× slower to write, so the figures are bound to engine version and query shape. It is not yet an Iceberg data file format (Iceberg 1.11.0 shipped the Java File Format API interfaces, followed by Iceberg 1.12.0, while the Vortex plugin remains open and does not yet amend the cross-engine spec for non-JVM engines like DuckDB or ClickHouse), so for now it is a standalone datapoint, a candidate third answer to the read-speed question alongside the V4 metadata work and DuckLake if that plugin lands.
 
 ---
 
@@ -119,7 +119,7 @@ Patterns 1-4 map to the variants chapter's architect journeys (Jennifer, Marcus 
 ### Architecture Overview
 
 **Problem Statement**:
-- HIPAA compliance requires PHI data on-premises
+- Internal policy requiring PHI data on-premises (HIPAA itself permits cloud ePHI storage and processing under a signed BAA; note also that querying on-prem stores through managed Dremio Cloud pulls PHI into Dremio's cloud plane unless you run self-hosted Dremio/Trino on-prem)
 - 80% of security data (cloud logs, SaaS) has no PHI constraint
 - Team has 1-2 data engineers (limited capacity for self-hosted complexity)
 - Budget: Under $1M annually (cannot afford $1.6M+ Splunk expansion)
@@ -154,7 +154,7 @@ Patterns 1-4 map to the variants chapter's architect journeys (Jennifer, Marcus 
 │ • S3-compatible API             │  │ • 3-year S3 Glacier (cold)     │
 │                                 │  │                                │
 │ Catalog:                        │  │ Catalog:                       │
-│ • Polaris (self-hosted)         │  │ • Polaris Cloud (managed)      │
+│ • Polaris (self-hosted)         │  │ • Snowflake Open Catalog       │
 └─────────────────────────────────┘  └────────────────────────────────┘
                     ↓                              ↓
                     └──────────────┬───────────────┘
@@ -205,14 +205,14 @@ Patterns 1-4 map to the variants chapter's architect journeys (Jennifer, Marcus 
 - **Network**: VPN/DirectConnect to AWS (query federation requires low-latency link)
 
 **Cloud Infrastructure** (AWS, pricing as of Q4 2025):
-- **S3**: 1.5 PB (90-day Standard $34K/month, 3-year Glacier $1.5K/month)
-- **Kinesis**: 10 shards × $15/month = $150/month
+- **S3**: 1.5 PB (90-day Standard; note 2 TB/day × 90d raw is 180 TB, ~21 TB at 8.5× compression or ~$488/mo, whereas the $34K/month figure below prices 1.5 PB at S3 Standard $0.023/GB without tiering; plus 3-year Glacier $1.5K/month, which requires async restore before Iceberg reads)
+- **Kinesis**: 10 shards × $0.015/hr × 730 hr ≈ $110/month (note 10 shards max out at ~864 GB/day, below 2 TB/day, and exclude $0.014/1M PUT payload units)
 - **EMR (Spark)**: Auto-scaling 3-10 nodes, $2K-$5K/month (batch jobs)
 
 **Managed Services**:
 - **Dremio Cloud**: $15K-$25K/month (based on compute units, query volume)
 - **Fivetran**: $5K-$10K/month (SaaS connector subscriptions)
-- **Polaris Cloud**: $2K-$5K/month (catalog metadata management)
+- **Snowflake Open Catalog** (managed Apache Polaris): $2K-$5K/month (directional placeholder for catalog metadata management; note catalogs do not federate queries across instances, the query engine does)
 
 ---
 
@@ -224,7 +224,7 @@ Patterns 1-4 map to the variants chapter's architect journeys (Jennifer, Marcus 
 | **Cloud Storage** (S3) | $420K/year | Hot + cold tiers, 1.5 PB |
 | **Dremio Cloud** | $180K-$300K/year | Primary query engine |
 | **Fivetran** | $60K-$120K/year | Managed ingestion |
-| **Polaris Cloud** | $24K-$60K/year | Catalog management |
+| **Snowflake Open Catalog** | $24K-$60K/year | Catalog management |
 | **AWS Compute** (EMR, Kinesis) | $30K-$60K/year | Batch processing |
 | **Personnel** (1-2 data engineers) | N/A | Existing headcount |
 | **TOTAL** | **$774K-$1,020K/year** | A.6-modeled; vs. Splunk $1.6M+ (~50% savings) |
@@ -461,7 +461,7 @@ Patterns 1-4 map to the variants chapter's architect journeys (Jennifer, Marcus 
 **Problem Statement**:
 - Multi-national organization (EU, US, China operations)
 - Data sovereignty requirements: EU data stays in EU, China data stays in China
-- Cannot consolidate to single cloud region (violates GDPR, Chinese data localization laws)
+- Cannot consolidate freely to a single cloud region without GDPR Chapter V transfer mechanisms (adequacy/SCCs) or China CAC Order No. 16 assessments/exemptions (plus internal sovereignty policies)
 - M&A complexity: Acquired companies bring legacy systems, different cloud providers
 - Budget: $1.04M-$1.98M annually (premium acceptable for compliance + complexity)
 
@@ -526,7 +526,7 @@ Patterns 1-4 map to the variants chapter's architect journeys (Jennifer, Marcus 
 |-----------|------------|--------|-----------|
 | **Storage (EU)** | AWS S3 (eu-west-1) + Iceberg | EU | GDPR data residency |
 | **Storage (US)** | AWS S3 (us-east-1) + Iceberg | US | US operations |
-| **Storage (China)** | Alibaba OSS + Iceberg | China | Chinese data localization laws |
+| **Storage (China)** | Alibaba OSS + Iceberg | China | China CAC Order No. 16 / PIPL cross-border rules |
 | **Query (Regional)** | Trino self-hosted | All regions | Local query processing |
 | **Virtualization** | Denodo Platform | US + EU | Federated query without data movement |
 | **Catalog** | Polaris (regional instances) | All regions | Metadata management |
@@ -539,7 +539,7 @@ Patterns 1-4 map to the variants chapter's architect journeys (Jennifer, Marcus 
 **Data Sovereignty Compliance**:
 - **EU → US query**: Allowed via Denodo federation (no data leaves EU, query executes in EU, results aggregated)
 - **US → EU query**: Allowed (EU GDPR allows data export with proper controls)
-- **China isolation**: NO federation with EU/US (Chinese data localization law prohibits cross-border data transfer)
+- **China isolation**: Separate regional deployment (note: CAC Order No. 16, March 22, 2024, regulates rather than flatly prohibits transfers, exempting non-CIIO exports of `<100,000` individuals' non-sensitive PI per year, HR/contractual transfers, and non-PI/non-important data)
 
 **Network Architecture**:
 - **VPN/DirectConnect**: EU ↔ US (low-latency for federated queries)
@@ -678,7 +678,7 @@ Patterns 1-4 map to the variants chapter's architect journeys (Jennifer, Marcus 
 ├─────────────────────────────────────────────────────────────────────┤
 │ • SOC analysts (SPL queries, ES dashboards)                         │
 │ • Incident responders (investigation workflows)                     │
-│ • SOAR integration (Splunk Phantom playbooks)                       │
+│ • SOAR integration (Splunk SOAR playbooks; formerly Phantom)         │
 │ • Executive dashboards (pre-built security posture views)           │
 └─────────────────────────────────────────────────────────────────────┘
 ```
@@ -693,7 +693,7 @@ Patterns 1-4 map to the variants chapter's architect journeys (Jennifer, Marcus 
 | **Storage** | Splunk tsidx | Iceberg, Parquet | Indexed (not columnar) optimized for SPL queries |
 | **Query Language** | SPL | SQL, KQL | Purpose-built for security (streamstats, transaction, tstats) |
 | **Detection** | ES Correlation Searches | Custom rules | Extensive pre-built library: the ESCU security-content project publishes ~2,113 non-deprecated detections (GitHub-derived 2026-07-10; ES additionally bundles correlation searches, and the older un-sourced "~1,700 correlation rules" figure conflated the two and was replaced) |
-| **SOAR** | Splunk Phantom | Third-party | Native integration, single-vendor support |
+| **SOAR** | Splunk SOAR (formerly Phantom) | Third-party | Native integration, single-vendor support |
 | **ML** | MLTK (Machine Learning Toolkit) | Separate ML platform | Built-in, no integration required |
 
 ---
@@ -709,11 +709,11 @@ Patterns 1-4 map to the variants chapter's architect journeys (Jennifer, Marcus 
 
 ✗ **Don't Use If**:
 - **Cost optimization priority** (schema-on-read SIEM costs several times a lakehouse stack; see below)
-- **Multi-year queryable retention** (Splunk archives to offline, not queryable)
+- **Multi-year queryable retention cost/latency** (Splunk supports S3-backed SmartStore and Federated Search for Amazon S3 via `sdselect`/SPL2, though per-scan/DSU cost and latency remain constraints)
 - **3+ data engineers available** (lakehouse stack viable with team capacity)
 - **Budget <$2M annually** at volume (10+ TB/day unsustainable on Splunk pricing)
 
-> **Where the latency threshold comes from**: the sub-30-second figure this pattern carries is the Marcus scenario premise described at the top of this pattern, and the two regimes people commonly reach for here will not supply a replacement number either, because PCI DSS 4.0 obliges a daily review of the relevant audit logs under Requirement 10.4.1 and obliges that review to run through automated mechanisms under 10.4.1.1, while SWIFT's Customer Security Controls Framework requires logging and monitoring of the local SWIFT environment under control 6.4 and recommends intrusion detection under the advisory control 6.5A, so both regimes bind you to logging and review while neither one names a latency. Take your own threshold from an internal detection service level you can defend or from the text your regulator actually publishes.
+> **Where the latency threshold comes from**: the sub-30-second figure this pattern carries is the Marcus scenario premise described at the top of this pattern, and the two regimes people commonly reach for here will not supply a replacement number either, because PCI DSS v4.0.1 (v4.0 retired 2024-12-31) obliges a daily review of the relevant audit logs under Requirement 10.4.1 and obliges that review to run through automated mechanisms under 10.4.1.1 (mandatory after 2025-03-31), while SWIFT's Customer Security Controls Framework requires logging and monitoring of the local SWIFT environment under control 6.4 and recommends intrusion detection under the advisory control 6.5A, so both regimes bind you to logging and review while neither one names a latency. Take your own threshold from an internal detection service level you can defend or from the text your regulator actually publishes.
 
 > **On the cost bullet**: the size of that gap is set by the savings column in the tier table below, which runs from 50-75% at 1 TB/day to 85-90% at 10 TB/day, so on the A.6 model a schema-on-read SIEM costs roughly twice a comparable lakehouse stack of Iceberg on S3 with Athena or Trino over it at the low end of that range and roughly ten times at the high end. Every figure in that table is model output for the stated volumes, which makes the multiple a sizing estimate you should reproduce on your own rates before it goes into a business case.
 
@@ -882,7 +882,7 @@ The tiers below are A.6-model outputs: the SIEM column derives from schema-on-re
 
 **Applies to**: Pattern 1 (Healthcare Hybrid), Pattern 2 (AWS-First), Pattern 5 (Multi-Engine)
 
-Appendix I.4B works through the trade-off in detail, and the short version is that the published upside claims decompose into three very different sources (units-and-attribution corrected 2026-07-10 against the SDW essay): Snowflake's own figure is roughly a 78% query improvement with 21% cost reduction on single-table aggregations (a percentage, not a multiplier; vendor docs, Tier C), the 9,000× top end comes from a single-developer PostgreSQL case study (Sid Ngeth, 2025: 350×–9,000× on a synthetic Rails dataset; Tier D anecdote, not vendor literature), and a practitioner Splunk write-up reports ~270× (unsafehex.com, Tier C), while the SDW Lab's own first-party measurement (medians over repeated trials, single host, Tier B, with the run-to-run spread reported per panel and the base scans landing between 7% and 40% coefficient of variation) lands far more modestly, at 45–77× on three SOC rollups (76.8× class-rollup, 53.6× time-series, 45.3× failed-auth; SDW Lab, `ocsf-mv-acceleration/results/RESULTS.md`, 20M OCSF events across 20 streaming batches), which is the independently-reproduced anchor for the claim, but security data's own characteristics (high data change rates, schema volatility, complex correlation requirements) create failure modes that make selective deployment the right default rather than turning views on everywhere.
+Appendix I.4B works through the trade-off in detail, and the short version is that the published upside claims decompose into three very different sources (units-and-attribution corrected 2026-07-10 against the SDW essay): a Snowflake engineering Medium post (Josh Crittenden) reported 78.4% performance gain on 12 MV-eligible queries and 21.3% combined performance-and-cost improvement across all 17 queries (excluding background MV refresh credits; Tier C, vendor blog), the 9,000× top end comes from a single-developer PostgreSQL case study (Sid Ngeth, 2025: 350×–9,000× on a synthetic Rails dataset; Tier D anecdote, not vendor literature), and a practitioner Splunk write-up reports ~270× (unsafehex.com, Tier C), while the SDW Lab's own first-party measurement (medians over repeated trials, single host, Tier B, with the run-to-run spread reported per panel and the base scans landing between 7% and 40% coefficient of variation) lands far more modestly, at 45–77× on three SOC rollups (76.8× class-rollup, 53.6× time-series, 45.3× failed-auth; SDW Lab, `ocsf-mv-acceleration/results/RESULTS.md`, 20M OCSF events across 20 streaming batches), which is the independently-reproduced anchor for the claim, but security data's own characteristics (high data change rates, schema volatility, complex correlation requirements) create failure modes that make selective deployment the right default rather than turning views on everywhere.
 
 ### When to Add Materialized Views to Your Architecture
 
@@ -924,7 +924,7 @@ Appendix I.4B works through the trade-off in detail, and the short version is th
 **2. Micro-batch Layer** (5-15 minute refresh)
 - **Platform**: Dremio Reflections (Pattern 1, 5), AWS Athena + Lambda (Pattern 2)
 - **Use case**: Behavioral baselines and correlation rules within IVM capability boundaries
-- **Example**: Median processes created per user per day (simple aggregation, append-only)
+- **Example**: Distinct user counts or hourly connection rollups (algebraic aggregates; avoid exact `MEDIAN`/`PERCENTILE_CONT(0.5)`, which is non-decomposable and outside incremental view maintenance)
 - **Deployment**: Enable Dremio Reflections selectively for 3-5 high-value dashboards
 
 **3. Batch Layer** (daily/weekly full refresh)
@@ -950,7 +950,7 @@ The per-month cost and ROI figures in this section are A.6-model projections for
 - ROI: ~10-30× query cost savings for high-frequency dashboards (illustrative, workload-dependent)
 
 **Pattern 2 (AWS-First with Athena)**:
-- Create AWS Glue scheduled crawlers for incremental materialized view refresh
+- Run scheduled Athena `INSERT INTO`/`MERGE INTO` jobs (via EventBridge/Step Functions) or Glue Spark ETL for incremental refresh (Glue crawlers only catalog metadata and cannot run SQL; `CTAS` creates a new full table)
 - Example: Athena CTAS (CREATE TABLE AS SELECT) job running nightly
 - Cost: $1K-$3K/month Glue ETL + S3 storage for materialized tables (A.6-modeled)
 - ROI: ~5-20× query cost savings, reducing Athena query scan volume (illustrative, workload-dependent)

@@ -35,7 +35,7 @@ These requirements created hard filters, so any vendor missing even one gets eli
 
 - A SQL query interface, because the analysts know SQL basics from Splunk SPL and Python-first platforms (raw Spark, Databricks notebooks requiring PySpark) would force extensive retraining. SQL is non-negotiable.
 
-- On-premises or hybrid deployment, because HIPAA PHI must stay in controlled data centers and cloud-only platforms (Snowflake, BigQuery, Databricks Cloud without a hybrid option) cannot handle the 20% of data containing PHI even where they are cost-effective for the other 80%.
+- On-premises or hybrid deployment, driven by internal hospital policy requiring PHI to stay in controlled data centers (HIPAA itself permits cloud ePHI storage and processing under a signed BAA; cloud-only platforms are filtered here by that organizational policy, not statutory ban) for the 20% of data containing PHI even where they are cost-effective for the other 80%.
 
 - A **3-year queryable retention minimum**, since compliance audits work over multi-year windows and platforms with 90-day limits or "archive to offline storage" models fail here. The data has to stay queryable, not just stored.
 
@@ -98,11 +98,11 @@ Applying the six mandatory requirements:
 
 - Dremio (cloud + on-prem hybrid, Iceberg-native, SQL-first, managed option)
 - Starburst (Trino commercial, hybrid deployment, Iceberg support, enterprise SLA)
-- AWS Athena + Glue (hybrid via Outposts, Iceberg support, SQL-native, fully managed)
+- AWS Athena + Glue (cloud-only; note neither Athena nor Glue runs locally on AWS Outposts, which hosts EMR, RDS, and ElastiCache; included here as a modeled cloud comparison)
 - Denodo (data virtualization, on-prem capable, SQL interface)
 - Apache Iceberg + managed Trino services (open source foundation, commercial support available)
 - Azure Synapse (hybrid deployment, Parquet/Delta, SQL, managed)
-- Google BigQuery Omni (multi-cloud including on-prem, managed)
+- Google BigQuery Omni (note: queries AWS S3 and Azure Blob only, with no on-premises runtime; fails a strict on-prem PHI policy)
 - [Plus 20 others meeting baseline requirements]
 
 **Tier 2 Scoring Matrix**
@@ -121,7 +121,7 @@ Applying the four strongly preferred requirements with 3× scoring weight:
 **Finalists Identified** (Top 3 by weighted score):
 
 1. **Dremio** (30 points): Iceberg-native, hybrid deployment, managed cloud option, operational simplicity via Reflections
-2. **AWS Athena** (30 points): Fully managed, Iceberg support, but requires Outposts hardware for on-prem ($250K capital expense)
+2. **AWS Athena** (30 points): Fully managed, Iceberg support (V2 only), though Athena and Glue do not run locally on Outposts (on-prem PHI would require separate local compute such as Trino or EMR)
 3. **Starburst** (27 points): Trino-based, enterprise support, but higher operational complexity than Dremio/Athena
 
 ### POC Evaluation
@@ -184,11 +184,11 @@ Jennifer designed proof-of-concept testing realistic threat hunting workflows wi
 
 ⚠ **Cost projection**: $520K/year (exceeds budget)
 - Storage (3-year retention): $180K (same S3 costs as Dremio)
-- Athena query costs: $240K/year (based on 600 TB scanned monthly, since analysts re-run queries frequently)
+- Athena query costs: $36K/year at published $5.00/TB scanned (600 TB/month × 12 × $5/TB; the earlier $240K/year figure overstated the rate by 6.7× and would require 4,000 TB/month)
 - Glue catalog + Kinesis ingestion: $100K/year
 
 ✗ **On-prem deployment**: Requires AWS Outposts
-- On-prem Athena needs Outposts hardware: $250K capital expense (unbudgeted)
+- On-prem Athena is not supported on Outposts hardware (EMR, RDS, and ElastiCache run on Outposts, not Athena/Glue)
 - Alternatively: Keep PHI data in separate on-prem Trino (adds operational complexity)
 
 ✓ **Analyst feedback**: standard SQL, familiar to anyone coming from BI tools
@@ -266,7 +266,7 @@ Apache Iceberg requires periodic maintenance operations: data file compaction (c
 
 Dremio on-prem deployment requires Kubernetes for high availability, load balancing, and resource management. Jennifer's IT team has limited Kubernetes experience, mostly developers using Docker locally, not production K8s cluster operations.
 
-**Challenge**: Deploying production Kubernetes for security-critical SOC platform introduces operational risk. K8s misconfiguration could expose PHI, cause availability issues during security investigations, or create compliance audit findings.
+**Challenge**: Deploying production Kubernetes for a security-critical SOC platform introduces operational risk. K8s misconfiguration could expose PHI, cause availability issues during security investigations, or create compliance audit findings (note: Dremio standalone/VM deployments do support multi-node HA with active/standby coordinators and ZooKeeper failover, though Kubernetes simplifies orchestration).
 
 **Mitigation**:
 - Engage Dremio Professional Services for initial deployment and knowledge transfer ($40K one-time)
@@ -283,7 +283,7 @@ Dremio on-prem deployment requires Kubernetes for high availability, load balanc
 
 Open Cybersecurity Schema Framework (OCSF) standardizes security event schemas across vendors, so the same field names apply whether a log comes from CrowdStrike EDR, Okta, or AWS CloudTrail. Dremio has no native OCSF transformation capability. Purpose-built SIEMs (Splunk, Sentinel) include vendor-specific normalization; lakehouse platforms do not.
 
-**Challenge**: Analysts write queries using vendor-specific field names (CrowdStrike: "event_simpleName", Okta: "eventType", CloudTrail: "eventName"). Cross-source queries require knowing each vendor's schema. OCSF would unify to standard "event.type" field across all sources.
+**Challenge**: Analysts write queries using vendor-specific field names (CrowdStrike: "event_simpleName", Okta: "eventType", CloudTrail: "eventName"). Cross-source queries require knowing each vendor's schema (OCSF standardizes classification through Base Event fields such as `class_uid`, `type_uid`, `type_name`, `activity_id`, and `activity_name`, not ECS's `"event.type"`).. OCSF would unify to standard "event.type" field across all sources.
 
 **Mitigation options**:
 1. **Vector log shipper OCSF transformation**: Deploy Vector (open-source log processor) for OCSF mapping at ingestion, so before data reaches Dremio, it is transformed to OCSF schema
@@ -374,7 +374,7 @@ Starting with 83-vendor landscape:
 
 - **On-premises focused** (12 vendors): Self-hosted Trino requiring on-prem deployment, on-prem Dremio without cloud option, which violate cloud-first executive directive
 - **Single-cloud without multi-cloud** (8 vendors): BigQuery (GCP-only), Azure Synapse (Azure-only without AWS connectors), which violate multi-cloud requirement
-- **No 7-year queryable retention** (18 vendors): Splunk with archive-to-unqueryable-S3, Elastic cold tier with 1-year query limit, platforms with 90-day retention maximums, which violate compliance requirement
+- **No 7-year queryable retention** (18 vendors): Splunk local-disk archive without SmartStore/Federated Search for S3, platforms with 90-day retention maximums (note: Elastic ILM Cold and Frozen searchable snapshots over S3/Azure/GCS have no 1-year query ceiling), which violate compliance requirement
 - **Limited enterprise SLA** (14 vendors): Open-source without commercial support (Apache Druid, Pinot community editions), startups without 24/7 support (less than 3 years established, <100 enterprise customers), which violate SLA requirement
 - **Batch-only or real-time-only** (13 vendors): Batch analytics platforms without streaming capability, real-time platforms without cost-effective 7-year retention, which violate dual capability requirement
 
@@ -410,7 +410,7 @@ Marcus's POC tested at production scale to validate enterprise performance:
 ✓ **Query performance exceeded expectations**:
 - 90-day threat hunts: 8-25 seconds (partition pruning reduces the 90-day window's 1,080 TB down to ~8 TB scanned)
 - 1-year compliance queries: 90-180 seconds (Iceberg metadata-based filtering)
-- 7-year audit queries: 4-8 minutes (acceptable for quarterly compliance use case)
+- 7-year audit queries: requires S3 Glacier Instant Retrieval ($0.004/GB-mo) for synchronous Athena queries (`read_restored_glacier_objects` is unsupported on Iceberg; Glacier Flexible/Deep Archive need async restore first)
 
 Example threat hunt:
 ```sql
@@ -445,10 +445,8 @@ Detailed cost breakdown:
   - AWS discount (volume pricing from $15M commitment): 12% discount = $800K/year
 - **Glue catalog + Kinesis Firehose**: $400K/year
   - Glue Data Catalog: $100K/year (request costs, storage)
-  - Kinesis Firehose: $300K/year (base ingestion 12 TB/day × $0.029/GB ≈ $127K/year, plus Parquet format conversion at $0.018/GB and dynamic-partitioning charges; a directional all-in figure, not a single-rate derivation)
-- **Data transfer (multi-cloud federation)**: $500K/year
-  - AWS → Azure Synapse federated queries (15% of queries cross-cloud)
-  - Egress: 450 TB/month × $0.09/GB = $486K/year
+  - Amazon Data Firehose (renamed from Kinesis Firehose in Feb 2024): $300K/year directional figure (note flat-Parquet S3 delivery at $0.029/GB + $0.018/GB conversion does not commit Iceberg metadata; Firehose's native Apache Iceberg destination uses a separate billing schedule)
+  - Cross-cloud transfer (multi-cloud federation): $500K/year directional placeholder (note Athena runs in AWS and pulls JDBC rows *from Azure*, so Azure bills outbound egress; even AWS internet egress drops from $0.09/GB toward $0.05/GB above 150 TB/month)
 
 **Total AWS-native stack**: $2.9M/year at the year-1 run rate (17% buffer below $3.5M budget)
 
@@ -480,10 +478,9 @@ This $2.9M is the Athena-native baseline carried as Marcus's headline figure thr
 
 Cost breakdown:
 - **S3 storage**: $1.2M/year (same as Athena, shared storage layer)
-- **Starburst Galaxy license**: $1.6M/year
-  - 12 TB/day ingestion-based pricing tier
+- **Starburst Galaxy license**: $1.6M/year (illustrative budget; Galaxy actually bills by compute credits per worker-hour with compute bundled in SaaS, not by TB/day ingest tier)
   - Enterprise SLA with 24/7 support included
-  - Galaxy is the fully-managed SaaS edition (compute bundled); the self-managed Starburst Enterprise license in Jennifer's K.1 ($160K/year) prices only the software, which is why the two Starburst figures differ by an order of magnitude
+  - Because Galaxy bundles compute inside the SaaS license, do not double-count a separate EC2 compute bill below (the self-managed Starburst Enterprise license in Jennifer's K.1, $160K/year, prices software only)
 - **Compute infrastructure**: $800K/year
   - AWS EC2 for Starburst clusters (c5.4xlarge instances, auto-scaling)
   - Higher compute costs than Athena (persistent clusters vs serverless)
@@ -522,7 +519,7 @@ Cost breakdown:
 
 ⚠ **Vendor lock-in concern**: Delta Lake format
 - Convertible to Iceberg via UniForm feature (Databricks converts Delta → Iceberg simultaneously)
-- Adds 10-15% storage overhead (both formats maintained)
+- Shares one physical copy of Parquet files and asynchronously writes lightweight Iceberg metadata (<1% extra storage overhead, not 10-15%)
 - Less portable than Iceberg-native approach
 
 On these results Marcus selected the AWS Athena + Starburst Enterprise hybrid; the architecture pattern, cost optimization, and decision rationale are in his variant summary in the handbook's variants chapter, along with the Path B re-run that later sent the organization back to Splunk.
@@ -589,7 +586,7 @@ Priya is a composite teaching scenario, so the POC query timings, the Denodo and
 - Heterogeneous source integration, Splunk + QRadar + Sentinel + raw logs + cloud-native:
 - This means multiple SIEM platforms with proprietary schemas, not just multiple clouds
 - Platforms supporting only homogeneous sources (Iceberg-only, Delta-only, relational-only) fail
-- Must query Splunk's proprietary format, QRadar's DB2 database, Sentinel Log Analytics, and S3 Parquet simultaneously
+- Must query Splunk's proprietary format, QRadar's Ariel database (config metadata lives in PostgreSQL, not Db2), Sentinel Log Analytics, and S3 Parquet simultaneously
 
 - A SQL query interface, given varying analyst skill levels (junior to senior, different tools):
 - Standard ANSI SQL required (the most universal skill)
@@ -645,7 +642,7 @@ From 83-vendor landscape:
 
 - **Data consolidation architectures** (32 vendors): Splunk (ingest to Splunk Cloud), Snowflake (load data to Snowflake), Databricks (Delta Lake ingestion), Dremio (Iceberg ingestion), all of which require data movement and violate zero-movement + data sovereignty requirements
 - **Single-cloud focused** (16 vendors): AWS Athena (AWS-only without complex federation), Azure Synapse (Azure-only), BigQuery (GCP-only), which violate multi-cloud requirement
-- **Homogeneous source requirement** (14 vendors): Iceberg-only platforms (cannot query Splunk), Delta-only platforms (cannot query QRadar DB2), relational-only (cannot query Sentinel Log Analytics), which violate heterogeneous integration
+- **Homogeneous source requirement** (14 vendors): Iceberg-only platforms (cannot query Splunk), Delta-only platforms (cannot query QRadar Ariel), relational-only (cannot query Sentinel Log Analytics), which violate heterogeneous integration
 - **High operational overhead** (9 vendors): Self-managed Trino federation (requires regional cluster deployment), Apache Drill (complex distributed setup), custom Presto (operational burden), which violate zero central data engineers constraint
 
 ✓ **Advanced to Tier 2: 12 vendors**
@@ -661,7 +658,7 @@ From 83-vendor landscape:
 
 | Vendor Solution | Virtualization Layer (3 pts) | Centralized Governance (3 pts) | Low Overhead (3 pts) | Incremental Adoption (3 pts) | **Weighted Score** |
 |-----------------|----------------------------|------------------------------|-------------------|----------------------------|-------------------|
-| **Denodo Platform** | ✓ Native virtualization (3) | ✓ RBAC + audit + compliance (3) | ✓ Fully managed (3) | ✓ API-based, region-by-region (3) | **36 points** |
+| **Denodo Platform** | ✓ Native virtualization (3) | ✓ RBAC + audit + compliance (3) | ⚠ Self-managed VMs; Agora is managed cloud (2–3) | ✓ API-based, region-by-region (3) | **36 points** |
 | **Starburst Galaxy** | ✓ Trino federation (3) | ✓ RBAC, limited audit (3) | ✓ Fully managed (3) | ⚠ Requires connector setup per region (2) | **33 points** |
 | **Dremio Cloud** | ⚠ Limited virtualization, federation via reflections (2) | ✓ RBAC (3) | ✓ Fully managed (3) | ✓ API federation possible (3) | **33 points** |
 | **IBM Cloud Pak** | ✓ Virtualization module (3) | ✓ Enterprise governance (3) | ⚠ Managed but complex setup (2) | ⚠ Requires regional deployment (1) | **27 points** |
@@ -697,7 +694,7 @@ SELECT
   region,
   COUNT(DISTINCT user_id) as affected_users,
   COUNT(*) as suspicious_events,
-  ARRAY_AGG(DISTINCT source_ip) as attacker_ips
+  ARRAY_AGG(DISTINCT source_ip) as attacker_ips  -- note: IP addresses are personal data under GDPR Recital 30
 FROM denodo.global_security_events_vw  -- Virtual view federating all regional SIEMs
 WHERE event_type IN ('brute_force_attempt', 'credential_stuffing', 'account_takeover')
   AND timestamp >= CURRENT_TIMESTAMP - INTERVAL '24' HOUR
@@ -723,7 +720,7 @@ ORDER BY suspicious_events DESC;
 **How Denodo ensures compliance**:
 1. **Query pushdown**: Denodo sends query logic to regional instance (WHERE clause, GROUP BY), not "send all data to central location"
 2. **Regional execution**: EU Denodo queries Sentinel in Azure EU region, so data never leaves EU
-3. **Aggregated results only**: Regional Denodo returns summarized data (COUNT, ARRAY_AGG), not raw events with EU employee PII
+3. **Aggregated counts vs. identifiers**: Regional Denodo returns summarized counts, though note that returning `ARRAY_AGG(DISTINCT source_ip)` *does* transfer personal data (IP addresses are personal data under GDPR Recital 30) and requires Chapter V transfer mechanisms
 4. **Cross-border transfer**: Only aggregated results cross borders (e.g., "152 events from EU region" not "152 events with usernames/IPs/details")
 
 **GDPR compliance validated**: EU data processing occurs in EU region (Azure EMEA), only statistical aggregates cross to US for global view (no personal data transfer)
@@ -903,7 +900,7 @@ Denodo queries APIs on-demand (when analyst submits SQL). Cannot correlate real-
 **3. Source heterogeneity limits**: Denodo only as good as source API quality
 
 Denodo queries regional SIEMs via APIs:
-- **QRadar API limitation**: Only 90 days queryable via API (older data in DB, no API access), so Denodo cannot query QRadar data >90 days
+- **QRadar API limitation**: QRadar's `/ariel/searches` REST API queries all online Ariel retention buckets via AQL (there is no hardcoded 90-day API ceiling; query latency and pagination govern deep historical scans)
 - **Splunk API rate limits**: 50 requests/second max, so Denodo queries throttled under high analyst load
 - **Sentinel API latency**: Variable 1-5 second response time (Azure Load), so Denodo performance depends on Sentinel backend
 

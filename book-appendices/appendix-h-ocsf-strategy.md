@@ -13,7 +13,7 @@ This appendix answers how to normalize security data arriving in dozens of vendo
 
 ## Opening: From Platform Selection to Schema Strategy
 
-Part 1 makes the case that security teams are already doing data engineering and lays out Modular Open Architecture, and Part 2 works through the three properties a security data platform has to hold (trustworthy, well-connected, performant) before turning to the variants and the modularity payoff. So by the time you reach this appendix you have already chosen a query engine (Dremio, Athena, Trino), a storage format (Apache Iceberg, with V3 features shipped through 2025 and now broadly adopted across engines, and the V4 spec still open as milestone #58), and an architectural approach (cloud-native, hybrid, virtualization) against your organizational requirements.
+Part 1 makes the case that security teams are already doing data engineering and lays out Modular Open Architecture, and Part 2 works through the three properties a security data platform has to hold (trustworthy, well-connected, performant) before turning to the variants and the modularity payoff. So by the time you reach this appendix you have already chosen a query engine (Dremio, Athena, Trino), a storage format (Apache Iceberg, with V3 features shipped through 2025; note that Amazon Athena still supports Iceberg V2 only, so upgrading a shared table to V3 breaks Athena reads; and the V4 spec still open as milestone #58), and an architectural approach (cloud-native, hybrid, virtualization) against your organizational requirements.
 
 The appendices that follow are the evidence layer under those chapters, running from query-engine selection and the tools-and-community map through the three architect journeys and the implementation and operations detail to the detection-coverage measurement in Appendix M.
 
@@ -219,7 +219,7 @@ Cost calculation:
 
 Beyond portability, **schema normalization at ingestion eliminates repeated parsing costs**.
 
-Schema-on-read platforms (Splunk, Elasticsearch) apply field extraction at query time, so every dashboard refresh, every correlation rule, and every investigation re-parses raw data. A single authentication dashboard refreshing every 5 minutes triggers 288 parses/day of the same data, which the model prices at $8,640/month per dashboard, so across 20 dashboards the repeated parsing tax reaches **$172,800/month** (a modeled illustrative estimate, Tier C/D, not an audited figure). The 100 correlation rules executing continuously on top of that add more again, and I am leaving that share unquantified, because the decomposition I published at securitydataworks.com/writing/ocsf/schema-read-vs-write states no per-rule execution rate and I cannot rebuild one from what it does state. So the dashboard figure is the part of the parsing tax that reconstructs, and the rule-side figure I used to carry here does not (same Tier C/D modeled basis either way, so read even the reconstructable half as an illustrative ceiling). Note that the parsing model and the comparison table below sit in the same 1 TB/day frame in that published decomposition, so the distance between them needs an explanation rather than a disclaimer. The $31,000/month line is the platform bill at that volume, while the parsing tax is a query-priced model that charges each of the 288 daily refreshes at $0.50 to $1.50, so the two are counting different mechanisms and cannot be added together or read as one invoice. That per-query rate is the fragile assumption in the whole model, and the fact that it produces a figure several times the modeled platform bill is why I read the parsing tax as an upper bound on the compute burden of re-parsing rather than as a charge that lands on a statement.
+Schema-on-read platforms such as Splunk (absent `INDEXED_EXTRACTIONS` or accelerated data models) apply field extraction at query time, so unaccelerated dashboard refreshes, correlation rules, and investigations re-parse raw data (Elasticsearch indexes structured fields at ingest by default; query-time evaluation applies only when explicitly defined via runtime fields). A single authentication dashboard refreshing every 5 minutes triggers 288 parses/day of the same data, which the model prices at $8,640/month per dashboard, so across 20 dashboards the repeated parsing tax reaches **$172,800/month** (a modeled illustrative estimate, Tier C/D, not an audited figure). The 100 correlation rules executing continuously on top of that add more again, and I am leaving that share unquantified, because the decomposition I published at securitydataworks.com/writing/ocsf/schema-read-vs-write states no per-rule execution rate and I cannot rebuild one from what it does state. So the dashboard figure is the part of the parsing tax that reconstructs, and the rule-side figure I used to carry here does not (same Tier C/D modeled basis either way, so read even the reconstructable half as an illustrative ceiling). Note that the parsing model and the comparison table below sit in the same 1 TB/day frame in that published decomposition, so the distance between them needs an explanation rather than a disclaimer. The $31,000/month line is the platform bill at that volume, while the parsing tax is a query-priced model that charges each of the 288 daily refreshes at $0.50 to $1.50, so the two are counting different mechanisms and cannot be added together or read as one invoice. That per-query rate is the fragile assumption in the whole model, and the fact that it produces a figure several times the modeled platform bill is why I read the parsing tax as an upper bound on the compute burden of re-parsing rather than as a charge that lands on a statement.
 
 **Schema-on-write alternative**: Parse raw events **once at ingestion**, store structured OCSF fields, query without runtime parsing.
 
@@ -254,7 +254,7 @@ An AWS-heavy shop (60% workloads) that adopts AWS Security Hub gets native Guard
 
 The "cloud-agnostic" route (deploying Splunk across all three clouds) gives you one detection rule set and one analyst training program, but the schema is still Splunk CIM, which is not cloud-neutral, so you have shifted the lock-in rather than escaped it. Now Splunk takes a license tax on every GB from every cloud, and switching away still costs $2-6M when you eventually want to leave.
 
-Running separate cloud-native SIEMs for each cloud (Security Hub for AWS, Sentinel for Azure, Google SecOps for GCP) eliminates cross-cloud data movement. But now analysts manage three alert queues, learn three query languages, write the same brute-force detection three times in ASFF, KQL, and UDM, and SOX audit reports require merging three SIEM exports. In practice this collapses to de facto lock-in to whichever cloud is largest, with the others getting minimal coverage.
+Running separate cloud-native SIEMs for each cloud (Security Hub for AWS, Sentinel for Azure, Google SecOps for GCP) eliminates cross-cloud data movement. But now analysts manage three alert queues, learn multiple query languages, translate the same brute-force detection across KQL, UDM, and AWS-side analytics (note ASFF itself is a JSON finding schema, not a rule or query language), and SOX audit reports require merging three platform exports. In practice this collapses to de facto lock-in to whichever cloud is largest, with the others getting minimal coverage.
 
 None of these options is a comfortable long-term position; each trades one dependency for another, and all of them constrain architecture decisions, weaken your bargaining position, and accumulate switching costs over time.
 
@@ -296,7 +296,7 @@ This dynamic (proprietary schemas creating strategic vendor lock-in) is not uniq
 - **Open standard**: POSIX APIs, open-source libraries, standardized tooling
 - **Coalition**: IBM, Red Hat, Google, Amazon, Facebook backed Linux
 - **Network effects**: Critical mass of applications supported Linux
-- **Result**: by W3Techs' 2024 count Linux ran roughly 96% of the top 1M websites (a web-server methodology; the cloud-infrastructure share is higher still), and it dominates cloud infrastructure broadly
+- **Result**: by W3Techs' survey Linux ran roughly 58.3% of the top 1,000,000 websites with a known operating system (and remains dominant across cloud server workloads), reshaping server infrastructure economics
 
 **Key lesson, with a caveat**: an industry coalition around an open standard lowered switching costs and reduced single-vendor dependency in server operating systems. I find the parallel useful as far as it goes, and I also think the temptation is to over-fit it, so the caveat matters. Linux replaced the whole platform, kernel and userland and APIs, whereas OCSF standardizes one layer (the event schema) and leaves the engine, the catalog, the pipeline, and the detection content in play. An open schema reduces switching costs; it does not, on its own, break a market the way an open operating system did, and reading OCSF as the Linux of security telemetry oversells what a schema standard can carry.
 
@@ -314,7 +314,7 @@ OCSF (Open Cybersecurity Schema Framework) sits in a roughly comparable competit
 - **Market fragmentation**: Each vendor's schema incompatible, switching costs high
 
 **Open standard coalition response** (2022-2024):
-- **OCSF Project founded** (2022): Linux Foundation governance
+- **OCSF Project launched** (August 2022, vendor consortium) and **joined the Linux Foundation** (November 19, 2024)
 - **180+ organizations join** (exact count drifts; see H.2.1): AWS, Splunk, IBM, Rapid7, Cloudflare, Securonix, others
 - **Production validation**: petabyte-per-day deployments are vendor-reported and, in the case this appendix works through, uncited (Tier C, Section H.3.1)
 - **Schema evolution**: v1.0.0 through v1.10.0 (released 2026-11-20, the current release as of 2026-11-24; v1.8.0 shipped 2026-03-18 and v1.9.0 on 2026-08-03), with backward compatibility preserved across minor versions
@@ -348,7 +348,7 @@ OCSF is not a single vendor's schema proposal. It's an industry coalition spanni
 - Rapid7 (InsightIDR OCSF normalization)
 
 **Security Tool Vendors**:
-- Cloudflare (WAF and DDoS logs OCSF export)
+- Cloudflare (Logpush outputs native `ndjson`/`csv` schemas; OCSF translation runs downstream in pipelines such as Tenzir or Datadog)
 - Securonix (UEBA platform OCSF integration)
 - CrowdStrike (EDR logs OCSF schema discussions)
 
@@ -472,7 +472,7 @@ Coalition size and governance structure matter, but claims require production ev
 
 **Performance**:
 - Threat hunt queries (90 days): 15-45 seconds (Dremio Reflections acceleration)
-- Compliance queries (7 years): 2-5 minutes (Athena on Glacier, acceptable for quarterly audits)
+- Compliance queries (7 years): Glacier Flexible Retrieval and Deep Archive require asynchronous multi-hour S3 restoration before Athena can query them (Athena's `read_restored_glacier_objects` applies to Apache Hive tables, not Iceberg), so synchronous cold queries require S3 Glacier Instant Retrieval ($0.004/GB-mo)
 - Detection rule automation: <2 minute latency (Spark streaming → Iceberg → query)
 
 **Operational**:
@@ -559,7 +559,7 @@ in
 Beyond the financial services and CISA deployments above, OCSF adoption spans industries and scale:
 
 - **AWS Security Lake**: Multiple Fortune 500 banks (500 GB - 5 TB/day), healthcare systems (HIPAA compliance, 7-year retention), and SaaS providers (multi-tenant isolation with unified OCSF queries)
-- **Splunk OCSF App**: available on Splunkbase (download counts I had cited here were unverified; check the current Splunkbase listing). Maps CIM ↔ OCSF bidirectionally, enabling hybrid architectures (Splunk real-time + lakehouse historical, unified schema)
+- **OCSF-CIM Add-On for Splunk** (Splunkbase `#6841`; download counts I had cited here were unverified; check the current Splunkbase listing): provides unidirectional search-time knowledge objects (`OCSF → CIM` 5.x+) so incoming OCSF events feed Splunk CIM content, not `CIM → OCSF` export
 - **Multi-cloud SOC pattern**: Separate Iceberg tables per cloud, all normalized to OCSF, federated queries via Dremio or Starburst. New clouds are added by mapping to OCSF, so existing detection rules work immediately.
 
 **Adoption timeline** (Tier C, drawn from project membership counts and vendor roadmap announcements, which lag actual production support): 50+ organizations (2023, v1.0.0) → 180+ organizations (2024, v1.3.0 with the D3FEND objects) (exact count drifts; see H.2.1) → broadening vendor-ecosystem integration through the v1.8.0 release of March 2026 (Splunk/Dremio/Snowflake roadmaps + CISA collaboration). I read OCSF as past proof-of-concept, with the qualifier that a roadmap commitment and a populated, semantically-correct OCSF export are not the same thing, so "adoption" here means stated support more than verified-in-production fidelity.
@@ -590,9 +590,9 @@ Organizations adopting OCSF normalization use one of three approaches based on s
 
 **Approach 3: Vendor Automation** (best for standard log sources like CloudTrail/VPC Flow/Office 365, fast POC)
 - Effort: Minutes to hours (configuration only, no coding)
-- Transparency: Black box (vendor controls transformation logic, which fails FISMA audit requirements)
+- Transparency: Black box (limited control over internal transformation code; note Amazon Security Lake itself holds FedRAMP High authorization in AWS GovCloud and FedRAMP Moderate in US East/West, so vendor-managed normalization does not automatically fail FISMA assessments)
 - Customization: Limited (vendor-decided mappings, cannot override)
-- **Examples**: AWS Security Lake (native OCSF ingestion for AWS sources), Splunk OCSF App (bidirectional CIM ↔ OCSF mapping)
+- **Examples**: AWS Security Lake (native OCSF ingestion stored directly as Parquet/Iceberg in customer S3), OCSF-CIM Add-On for Splunk (Splunkbase `#6841`, unidirectional `OCSF → CIM` mapping)
 - **Trade-off**: Fastest time-to-value vs. vendor dependency (ironic for an anti-lock-in strategy, though mitigated if exporting to Iceberg)
 
 **Hybrid approach** (most common in practice):
@@ -611,16 +611,16 @@ Organizations adopting OCSF normalization use one of three approaches based on s
 The most common way an OCSF implementation goes wrong is naive name-based mapping with no semantic validation behind it, where two fields share a word and get matched on that alone. The Zeek conn.log → OCSF Network Activity case is the cleanest example.
 
 **Naive mapping** (wrong):
-- Zeek `orig_bytes` → OCSF `traffic.bytes_out` (both have "bytes", assume same)
+- Zeek `orig_bytes` → OCSF `traffic.bytes_out` (treated as Layer 3 total) or reversed to `traffic.bytes_in` (under a mistaken "asset = destination" rule)
 
-**Semantic reality** (correct after validation):
-- Zeek `orig_bytes` = "bytes sent FROM originator (source) TO responder (destination)"
-- OCSF `traffic.bytes_out` = "bytes sent FROM the asset"
-- **Question**: What is "the asset" in OCSF Network Activity? Source or destination?
-- **OCSF definition**: Asset = destination (recipient of traffic)
-- **Therefore**: `orig_bytes` (bytes TO destination) = `traffic.bytes_in` (bytes received BY destination), NOT `bytes_out`
+**Semantic reality** (verified against OCSF `dictionary.json`):
+- Zeek `orig_bytes` = Layer 4 payload bytes sent FROM originator (source) TO responder (destination), excluding IP/TCP headers
+- OCSF `traffic.bytes_out` = bytes sent FROM source TO destination (Layer 3, including IP headers)
+- OCSF `traffic.bytes_in` = bytes sent FROM destination TO source (Layer 3, including IP headers)
+- OCSF `traffic.data_bytes_out` / `data_bytes_in` = Layer 4 payload bytes (excluding IP/transport headers)
+- **Therefore**: map `orig_bytes` → `traffic.data_bytes_out` and `resp_bytes` → `traffic.data_bytes_in` (and map Zeek `orig_ip_bytes` / `resp_ip_bytes` to `traffic.bytes_out` / `traffic.bytes_in`).
 
-**Impact of this error**: Detection rule "alert on >1 GB outbound traffic" triggers on wrong field → false negatives (misses exfiltration) or false positives (alerts on download traffic).
+**Impact of this error**: Detection rule "alert on >1 GB outbound traffic" either mixes OSI layers or reverses ingress and egress entirely → false negatives (misses exfiltration) or false positives (alerts on download traffic).
 
 **How much this catches**: on the CISA Zeek-OCSF project, comparing field descriptions rather than names caught a large share of the mapping errors before they reached production. I had carried a precise percentage here in an earlier draft, and I have pulled it, because it was a single self-assessed figure from one project and it read as a validated rate when it was really an illustrative one. The defensible claim is directional and strong: description-level comparison catches a class of errors that name-level matching is structurally blind to, and the `orig_bytes` reversal above is the canonical example.
 
@@ -642,7 +642,7 @@ Real-world log sources present four recurring challenges. The distribution perce
    - Solution: Decomposition transformation (+2 min/field effort impact)
 
 2. **Many-to-One Mappings** (10-15% of fields): Multiple source fields consolidate into single OCSF array
-   - Example: Zeek DNS flags (AA, TC, RD, RA, Z) → OCSF `flag_ids[]` array
+   - Example: Zeek DNS flags (`AA`, `TC`, `RD`, `RA`) → OCSF `flag_ids[]` array (`AD`/`CD` also exist in the enum; Zeek's integer `Z` bitfield has no direct ID unless bit-decoded or mapped to `99` / `Other`)
    - Solution: Array consolidation with semantic preservation (+5 min/field effort impact)
 
 3. **No Direct OCSF Equivalent** (5-10% of fields): Source field has no matching OCSF field in current schema version
@@ -676,7 +676,7 @@ The cleanest illustration I have, though, is not one I wrote. It is what a shipp
 
 > **Correction (2026-11-17, from the lab's 2026-11-15 erratum; shortened 2026-12-23)**: an earlier version of this paragraph said the mapping did not derive the activity from `conn_state` (17% activity agreement) and sent `history`, `service` and `uid` to `unmapped` (80% field fidelity). Both were artifacts of the first gold, which pinned every Zeek record to `activity_id` 6 (Traffic) and credited only its own chosen paths, so those figures should not be repeated ([erratum in `FINDINGS-2026-06-14.md`](https://github.com/flying-coyote/sdw-lab-benchmarks/blob/master/pipeline-normalization-fidelity/FINDINGS-2026-06-14.md)). The paragraph above gives the re-scored reading.
 
-There is a version of this that originates before your OCSF mapping begins, in the vendor's own published field specification. The extraction that turns a raw log into named fields is written against that spec, and if the spec disagrees with what the appliance actually emits, the mapping inherits fields that are misaligned by construction, no matter how careful the OCSF work on top of it is. In 2023 I fixed Palo Alto's Splunk app in a public pull request (PR #294); the deeper issue was that the app was faithfully following Palo Alto's published syslog field reference, and for the config log that reference and the emitted data didn't agree. A canonical spec that disagrees with the data it describes, and stays that way, silently misaligns every parser built to it, across every consumer of that feed, not just one app. So the trust boundary isn't only your mapping; it's the published spec your mapping rests on, and an uncorrected spec is a data-quality failure one layer deeper than the one this section has been describing.
+There is a version of this that originates before your OCSF mapping begins, in the vendor's own published field specification. The extraction that turns a raw log into named fields is written against that spec, and if the spec disagrees with what the appliance actually emits, the mapping inherits fields that are misaligned by construction, no matter how careful the OCSF work on top of it is. In 2023 I submitted an unmerged pull request (`PR #294`) proposing a fix to Palo Alto's Splunk app (the repository was later archived read-only); the deeper issue was that the app was faithfully following Palo Alto's published syslog field reference, and for the config log that reference and the emitted data didn't agree. A canonical spec that disagrees with the data it describes, and stays that way, silently misaligns every parser built to it, across every consumer of that feed, not just one app. So the trust boundary isn't only your mapping; it's the published spec your mapping rests on, and an uncorrected spec is a data-quality failure one layer deeper than the one this section has been describing.
 
 ---
 
@@ -733,13 +733,13 @@ What the designation establishes is the baseline-standard status of BFO/CCO. The
 
 **BFO as the Foundation**: CCO itself is built on **Basic Formal Ontology (BFO)**, an ISO/IEC 21838-2 international standard.
 
-**BFO hierarchy** (simplified):
+**BFO hierarchy** (simplified ISO/IEC 21838-2):
 ```
 Entity (everything that exists)
 ├─ Continuant (things that endure through time: objects, qualities, roles)
 │  ├─ Independent Continuant (objects: laptop, server, network device)
-│  ├─ Dependent Continuant (qualities: IP address, MAC address, hostname)
-│  └─ Spatial Region (locations: data center, subnet, geographic region)
+│  │  └─ Immaterial Entity → Spatial Region (locations: data center, subnet, geographic region)
+│  └─ Generically Dependent Continuant (information content: IP/MAC strings, hostnames; modeled in D3FEND via carriers/identifiers, not qualities)
 └─ Occurrent (things that happen/unfold through time: events, processes)
    ├─ Process (unfolds through time: authentication, data transfer, attack campaign)
    └─ Process Boundary (instants: login timestamp, connection start, alert trigger)
@@ -757,7 +757,7 @@ BFO:Occurrent (ISO/IEC 21838-2:2021)
     → [a domain ontology for security events, which is the layer a mapping has to supply]
 ```
 
-I have written the third rung as a placeholder on purpose. CCO is a suite of exactly eleven BFO-aligned mid-level ontologies (Jensen et al., arXiv:2404.17758; latest release v2.1, April 2026), and I can find no cyber-specific layer among them and no `CCO:CyberEvent` class in the CCO distribution or in the descriptive paper, so there is nothing there to point a security event at. Earlier drafts of this appendix named one, which was wrong, and the correction matters because the whole argument here is that formal definitions beat plausible-sounding ones. What CCO gives you is a BFO-aligned mid-level layer plus the discipline of mapping into it, and the cyber-specific classes are work someone has to do rather than terms you can cite.
+I have written the third rung as a placeholder on purpose. CCO is a suite of exactly eleven BFO-aligned mid-level ontologies (Jensen et al., arXiv:2404.17758; latest release v2.2, August 13, 2026), and I can find no cyber-specific layer among them and no `CCO:CyberEvent` class in the CCO distribution or in the descriptive paper, so there is nothing there to point a security event at. Earlier drafts of this appendix named one, which was wrong, and the correction matters because the whole argument here is that formal definitions beat plausible-sounding ones. What CCO gives you is a BFO-aligned mid-level layer plus the discipline of mapping into it, and the cyber-specific classes are work someone has to do rather than terms you can cite.
 
 In other words, CCO alignment carries BFO grounding with it, and BFO is the ISO/IEC 21838-2:2021 international standard, so systems that align to the DoD/IC baseline inherit international-standard compliance through the same dependency chain, and they inherit the mapping obligation along with it.
 
@@ -765,7 +765,7 @@ In other words, CCO alignment carries BFO grounding with it, and BFO is the ISO/
 
 **D3FEND (Detection, Denial, and Disruption Framework Empowering Network Defense)** is MITRE's defensive cybersecurity knowledge graph, the counterpart to ATT&CK (offensive tactics).
 
-**D3FEND 1.0 released January 2025** with formal CCO/BFO grounding, and v1.4 was current when this appendix was drafted, with v1.6.0 current as of 2026-11-17 (tagged 2026-09-01), so re-confirm the version before quoting a technique list against it.
+**D3FEND 1.0 released December 20, 2024** with formal CCO/BFO grounding, v1.4 was current when this appendix was drafted, v1.6.0 released 2026-08-31 (adding SPARTA v4.0 updates), and v1.7.0 released 2026-12-21 (updating ATT&CK Enterprise, ICS, and Mobile to v20.0), so re-confirm the version before quoting a technique list against it.
 
 **D3FEND knowledge graph structure**:
 
@@ -804,9 +804,9 @@ Set against a proprietary schema, the difference is real. Splunk's CIM `Network_
 
 ### H.5.4 The OCSF D3FEND Integration (objects added in v1.3.0, carried forward through v1.10.0 as of 2026-11-24)
 
-OCSF v1.3.0 (August 1, 2024) added the `d3fend`, `d3f_tactic`, and `d3f_technique` objects in pull request #1066, and that same pull request created the Remediation category and its four event classes, which tells you where the link actually sits. The `d3fend` object describes the tactic and technique associated with a *countermeasure*. The only route a record has into it is the dictionary's `countermeasures` attribute, an array of `d3fend` objects carried by Remediation Activity (class 7001) and its file, process, and network subclasses, and carried indirectly by the findings classes through the `mitigation` object inside `attack`. Network Activity (class 4001) has no `d3fend` attribute, and neither does `base_event`, so this is not a field that every OCSF event class can hold. I had it the other way round in earlier drafts of this appendix and the correction changes what the section can claim. Where a link does run between an ordinary telemetry class and the ontology, it runs through documentation on both sides rather than through data. The v1.8.0 class and object definitions carry `references` entries naming a D3FEND term, so Network Activity points at `d3f:NetworkConnectionEvent`, `process.json` at `d3f:Process`, and `account.json` at `d3f:UserAccount`, while D3FEND publishes its own `rdfs:seeAlso` hyperlinks into schema.ocsf.io from the other end. Both are curated crosswalks living in the schema and the ontology, and neither is anything the OCSF record itself carries. Schema presence means the objects are defined and typed, not that any given record populates them, since population is optional, as Section H.5.6 notes.
+OCSF v1.3.0 (August 1, 2024) added the `d3fend`, `d3f_tactic`, and `d3f_technique` objects in pull request #1066, and that same pull request created the Remediation category and its four event classes, which tells you where the link actually sits. The `d3fend` object describes the tactic and technique associated with a *countermeasure*. A record reaches it through the dictionary's `countermeasures` attribute, an array of `d3fend` objects carried by Remediation Activity (class 7001) and its file, process, and network subclasses, and carried via `attacks[].mitigation.countermeasures` (`objects/mitigation.json`, added in OCSF v1.5.0) on findings and `security_control`-profiled event classes. Ordinary events without the `security_control` profile have no `d3fend` attribute on `base_event`. I had it the other way round in earlier drafts of this appendix and the correction changes what the section can claim. Where a link does run between an ordinary telemetry class and the ontology, it runs through documentation on both sides rather than through data. The v1.8.0 class and object definitions carry `references` entries naming a D3FEND term, so Network Activity points at `d3f:NetworkConnectionEvent`, `process.json` at `d3f:Process`, and `account.json` at `d3f:UserAccount`, while D3FEND publishes its own `rdfs:seeAlso` hyperlinks into schema.ocsf.io from the other end. Both are curated crosswalks living in the schema and the ontology, and neither is anything the OCSF record itself carries. Schema presence means the objects are defined and typed, not that any given record populates them, since population is optional, as Section H.5.6 notes.
 
-**Example: OCSF Remediation Activity (class 7001) with D3FEND countermeasures**:
+**Example: OCSF Remediation Activity (class 7001) with D3FEND countermeasures** (epoch-ms `time` plus required `metadata`, `severity_id`, and `type_uid`):
 
 ```json
 {
@@ -814,7 +814,13 @@ OCSF v1.3.0 (August 1, 2024) added the `d3fend`, `d3f_tactic`, and `d3f_techniqu
   "category_uid": 7,
   "class_name": "Remediation Activity",
   "activity_id": 1,
-  "time": "2025-01-10T14:23:45.678Z",
+  "type_uid": 700101,
+  "severity_id": 1,
+  "time": 1736519025678,
+  "metadata": {
+    "version": "1.10.0",
+    "product": { "name": "Example Firewall", "vendor_name": "Example" }
+  },
   "command_uid": "rem-4f21c8",
   "countermeasures": [
     {
@@ -827,7 +833,7 @@ OCSF v1.3.0 (August 1, 2024) added the `d3fend`, `d3f_tactic`, and `d3f_techniqu
         "name": "Network Traffic Filtering",
         "src_url": "https://d3fend.mitre.org/technique/d3f:NetworkTrafficFiltering/"
       },
-      "version": "1.4.0"
+      "version": "1.7.0"
     }
   ]
 }
@@ -841,7 +847,7 @@ OCSF v1.3.0 (August 1, 2024) added the `d3fend`, `d3f_tactic`, and `d3f_techniqu
 - Reaches ATT&CK through the `mitigation` object, which is where OCSF points at D3FEND's published ATT&CK-mitigation-to-technique mappings
 
 **`d3f_tactic`**: `name` "Isolate", with the same `uid` and optional `src_url` shape
-- One of D3FEND's tactics, and Remediation Activity's own `activity_id` enum is keyed to them (Isolate, Evict, Restore, Harden, Detect)
+- One of D3FEND's tactics, and Remediation Activity's own `activity_id` enum is keyed to them (Isolate, Evict, Restore, Harden, Detect, Deceive)
 
 **`version`**: the D3FEND Matrix release the tactic and technique were read from, which is the attribute that saves you when D3FEND renames or retires a technique
 
@@ -891,7 +897,7 @@ A partial fix runs through OCSF itself. If both universities export to OCSF Netw
 **Problem**: Compliance frameworks (PCI-DSS, HIPAA, GDPR, SOX) require "documented data retention and access controls," but lack formal semantics for what "access" means.
 
 **Example ambiguity**:
-- PCI-DSS 10.2.5: "Log all access to audit trails"
+- PCI DSS v4.0.1 Requirement 10.2.1.3: "Audit logs capture all access to audit logs" (even in retired PCI DSS v3.2.1, audit-trail access was 10.2.3, whereas 10.2.5 covered authentication mechanisms)
 - **Question**: Does "access" include read-only queries? Metadata access? Schema inspections?
 - **Different vendors interpret differently** → compliance uncertainty
 
@@ -947,7 +953,7 @@ That discipline now has an operable form and no longer lives only in this append
 
 Chapter 4 tells the short version of this story and points here for the mechanics, so this subsection is the full walk, and it is the most concrete demonstration in this appendix of what the formal layer above actually buys: an ontology can refuse a fix that looks right.
 
-D3FEND issue #424 reports a false entailment: 922 digital classes, 20.9% of the ontology, are inferred to be `cco:MaterialArtifact`, physical things, when most of them plainly are not. Measuring the subsumption closure over the merged D3FEND-CCO mapping shows the inference riding two independent paths: `d3f:Artifact owl:equivalentClass cco:MaterialArtifact` forces every artifact material through the equivalence, and `d3f:DigitalArtifact rdfs:subClassOf cco:InformationBearingArtifact` inherits materiality through CCO's carrier chain, with the second path carrying almost all of the weight. The clean fix the diagnosis suggested was a retarget: move `DigitalArtifact` off the carrier class and under `InformationContentEntity`, the content side of the H.5.2 divide, where digital information naturally sits. I built that fix and ran it through the ELK reasoner before proposing it upstream, and the measured result is the table this subsection exists for:
+D3FEND issue #424 reported a single test individual (`ex:Adrian` asserted as `d3f:UserAccount`) being inferred as `d3f:PhysicalArtifact` under Pellet; measuring the full ELK subsumption closure over the merged D3FEND-CCO mapping shows 922 digital classes, 20.9% of the ontology, inferred to be `cco:MaterialArtifact`, physical things, when most of them plainly are not. Measuring the subsumption closure over the merged D3FEND-CCO mapping shows the inference riding two independent paths: `d3f:Artifact owl:equivalentClass cco:MaterialArtifact` forces every artifact material through the equivalence, and `d3f:DigitalArtifact rdfs:subClassOf cco:InformationBearingArtifact` inherits materiality through CCO's carrier chain, with the second path carrying almost all of the weight. The clean fix the diagnosis suggested was a retarget: move `DigitalArtifact` off the carrier class and under `InformationContentEntity`, the content side of the H.5.2 divide, where digital information naturally sits. I built that fix and ran it through the ELK reasoner before proposing it upstream, and the measured result is the table this subsection exists for:
 
 | change | classes still inferred material | ELK consistency |
 |---|---|---|
@@ -965,7 +971,7 @@ The reason this case sits in a strategy appendix rather than a changelog is what
 
 H.5.7 asked whether a mapping is correct, and this subsection asks one the appendix has been quiet on, whether an import is healthy, because the grounding this section recommends is a dependency on someone else's ontology. Ground through D3FEND and you take CCO, and through CCO you take BFO, so you inherit the continuant and occurrent split from H.5.2 and the realist stance underneath it whether or not you would have modeled the world that way. Earlier in this section I presented that split as neutral scaffolding, and the honest correction is that it is an inherited commitment: early choices in a widely reused upper ontology propagate downstream regardless of fitness, because once enough depends on them the switching cost dominates. That founder-effect reading is my own opinion (Tier D); the commitment itself is Tier A, sitting in ISO/IEC 21838-2:2021, and H.5.7 already showed the inheritance biting when the DigitalArtifact subtree broke under re-grounding because three BFO commitments were living inside it.
 
-You can read the shape of the dependency in one file of the public d3fend-ontology repository. `src/ontology/mappings/d3fend-cco.ttl` is 139 lines long and asserts seventeen mapping axioms, counting each mapped `d3f:` term once: eight `owl:equivalentClass`, seven `rdfs:subClassOf`, and two `rdfs:subPropertyOf`. To support those seventeen statements, its header imports `CommonCoreOntologiesMerged.ttl`, the entire merged suite of eleven mid-level ontologies, pinned to the release tag `v2.0-2024-11-06`, which is the right instinct, though as of this writing the pin sits a full release behind the v2.1 of April 2026 this appendix's own sources cite. Line 4 of the same file declares the `obo:` prefix as `http://purl/obolibrary.org/obo/`, a slash where a dot belongs, so nothing through that prefix can resolve, and three comments (lines 22, 27, and 131) read "the obo: prefix doesn't resolve in the ROBOT merge, so full IRI specified", though the prefix fails to resolve because of the typo in the declaration itself rather than because of anything the merge does. Every actual axiom bypasses the prefix and writes the correct full IRI by hand, so nothing is broken today, but a dead namespace whose comments trace the symptom to the tooling, worked around three times at the point of use rather than corrected at the declaration, is exactly the failure the practices below exist to catch (first-party read of the public `d3fend/d3fend-ontology` repository, branch `develop` at commit `991e8a17`, 2026-08-05, Tier B; the line positions are from that revision and will drift as the file changes). I should say that I have a correction for the prefix declaration and its comments prepared for upstream submission, so I am not a disinterested reader of this file.
+You can read the shape of the dependency in one file of the public d3fend-ontology repository. `src/ontology/mappings/d3fend-cco.ttl` is 139 lines long and asserts seventeen mapping axioms, counting each mapped `d3f:` term once: eight `owl:equivalentClass`, seven `rdfs:subClassOf`, and two `rdfs:subPropertyOf`. To support those seventeen statements, its header imports `CommonCoreOntologiesMerged.ttl`, the entire merged suite of eleven mid-level ontologies, pinned to the release tag `v2.0-2024-11-06`, which is the right instinct, though as of this writing the pin sits two releases behind v2.2 (August 13, 2026; v2.1 shipped April 2026). Line 4 of the same file declares the `obo:` prefix as `http://purl/obolibrary.org/obo/`, a slash where a dot belongs, so nothing through that prefix can resolve, and three comments (lines 22, 27, and 131) read "the obo: prefix doesn't resolve in the ROBOT merge, so full IRI specified", though the prefix fails to resolve because of the typo in the declaration itself rather than because of anything the merge does. Every actual axiom bypasses the prefix and writes the correct full IRI by hand, so nothing is broken today, but a dead namespace whose comments trace the symptom to the tooling, worked around three times at the point of use rather than corrected at the declaration, is exactly the failure the practices below exist to catch (first-party read of the public `d3fend/d3fend-ontology` repository, branch `develop` at commit `991e8a17`, 2026-08-05, Tier B; the line positions are from that revision and will drift as the file changes). I should say that I have a correction for the prefix declaration and its comments prepared for upstream submission, so I am not a disinterested reader of this file.
 
 The repository is not casual about imports, since the sibling mapping file `d3fend-ontology-mappings.ttl` keeps only the one external import it annotates "Only fully clean import" and comments out three others with each one's error count recorded inline, but the fail-loud gate H.5.7 praised stops short of the CCO artifact. The test battery, six Makefile targets its CI workflow runs one for one, reasons with ELK over `build/d3fend-public-with-controls.ttl`, a merge of the public ontology with the NIST 800-53 and CCI control mappings that contains no CCO at all, while the CCO-merged artifact assembled by the `robot merge` at Makefile line 467 is copied to `dist/public/d3fend-cco.owl` at line 622 with no reasoner and no DL-profile check anywhere in the Makefile or the CI configuration touching it. That is a read of the build files rather than a maintainer's intent (Makefile and `.github/workflows/ci.yaml` at the same `develop` revision, `991e8a17`, 2026-08-05, Tier B), and it says nothing about whether the shipped artifact is consistent, only that the artifact carrying this section's grounding is the one the gate does not cover.
 

@@ -69,7 +69,7 @@ This appendix answers where to go to learn each technology in the stack, organiz
 **"Delta Lake: The Definitive Guide" by Denny Lee, Tristen Wentling, Scott Haines, and Prashanth Babu** (O'Reilly, 2024)
 - **Why Relevant**: If considering Delta Lake table format (Databricks-centric architecture)
 - **Security-Relevant Topics**:
-  - Chapter 2: Delta Lake architecture (ACID transactions, time-travel)
+  - Chapter 1: Delta Lake architecture and ACID transactions (Chapter 2 covers installing Delta Lake; time-travel is covered in later chapters)
   - Chapter 5: Schema evolution (OCSF v1.8 → v1.9 migrations; the Account Change and User Access Management → User Management consolidation is a class-and-enum remap in the data rather than a table-schema change, so an attribute added or deprecated across a minor release is the closer table-format example)
   - Chapter 7: Streaming with Delta (real-time ingestion patterns) <!-- lint-ignore-xref -->
 - **Alternative**: If choosing Iceberg (multi-engine), prioritize Iceberg docs over this book
@@ -77,7 +77,7 @@ This appendix answers where to go to learn each technology in the stack, organiz
 
 ---
 
-**"The Data Warehouse Toolkit" by Ralph Kimball** (Wiley, 2013)
+**"The Data Warehouse Toolkit" by Ralph Kimball and Margy Ross** (Wiley, 2013)
 - **Why Relevant**: Dimensional modeling (star schema) for dashboard queries
 - **Security Application**: Fact table = security events, dimension tables = hosts/users/IPs
 - **Reading Path**: Chapter 1 (Dimensional Modeling 101), Chapter 4 (Retail Case Study, adapted to security)
@@ -118,7 +118,7 @@ This appendix answers where to go to learn each technology in the stack, organiz
 
 ### Apache Iceberg (Recommended for Multi-Engine)
 
-**Official Documentation**: https://iceberg.apache.org/ (table-format spec V3, shipped through 2025, covering deletion vectors, row lineage, and table encryption, had broadly reached the engines by mid-2026, with Snowflake V3 support GA in early May 2026 and DuckDB reading and writing V3 deletion vectors as of its 1.5.3 release; the V4 spec is still open as GitHub milestone #58, which has stayed at two proposals with nothing merged into it since late 2025, so the spec line is real but the timeline is unsettled, and you should verify the current state before relying on it)
+**Official Documentation**: https://iceberg.apache.org/ (table-format spec V3, shipped through 2025, covering deletion vectors, row lineage, and table encryption, had broadly reached the engines by mid-2026, with Snowflake V3 support GA in early May 2026 and DuckDB adding V3 deletion-vector support in its 1.5.x line; the V4 spec is open as GitHub milestone #58, and PR #16025 for V4 Adaptive Metadata Tree spec changes merged on 2026-10-14, so verify the current state before relying on it)
 - **Start Here**: "Tables" guide (iceberg.apache.org/docs/latest/tables/)
 - **Key Sections**:
   - Table Spec: Understand metadata, manifests, data files
@@ -297,12 +297,12 @@ A data-platform practitioner said, in personal communication (October 2025; unpu
 
 **Snowflake Materialized Views**: https://docs.snowflake.com/en/user-guide/views-materialized
 - **Key Warning**: "Start slowly with this feature (i.e. create only a few materialized views on selected tables) and monitor the costs over time"
-- **Schema Change Behavior**: Column modification suspends ALL materialized views on that table (even if column not referenced in view)
+- **Schema Change Behavior**: Modifying or dropping existing columns suspends ALL materialized views on that table (even if not referenced in the view); adding new columns does not suspend existing views
 - **Security Fit**: Moderate, best for stable schemas and high-frequency queries
 
 **Snowflake Dynamic Tables**: https://docs.snowflake.com/en/user-guide/dynamic-tables/overview
 - **Advantages over MVs**: Supports JOINs, window functions, target lag settings
-- **Limitations**: Recreation required for schema changes, ~5% data change threshold for efficient incremental refresh
+- **Limitations**: `CREATE OR ALTER DYNAMIC TABLE` modifies definitions in place and `SELECT *` definitions handle many base-table column changes incrementally; ~5% data change is a rough tuning guideline rather than a hard engine threshold
 - **Security Fit**: Better than Snowflake MVs, but schema changes still problematic
 
 **Databricks Materialized Views**: https://docs.databricks.com/aws/en/sql/language-manual/sql-ref-syntax-ddl-create-materialized-view
@@ -329,7 +329,7 @@ A data-platform practitioner said, in personal communication (October 2025; unpu
 - **Key Differentiator**: Among the strongest IVM support of the streaming platforms here, with fully incremental multi-table joins (the differential-dataflow design is the reason)
 - **Architecture**: Maintains dataflow graphs (not result sets) for true incremental updates
 - **Performance**: 1000× lower latency than traditional OLTP replicas (vendor claim, Tier C)
-- **Constraint**: Acceptable if touched partitions ≤1,000,000 rows/second (vendor docs, Tier C; can be exceeded during security incidents)
+- **Constraint**: For SQL `OVER (...)` window functions, touched partitions recompute from scratch (standard `GROUP BY` and `JOIN` views update incrementally)
 - **Security Fit**: Excellent for sophisticated detection engineering teams, steep learning curve
 - **Learning Path**:
   1. **Week 1**: Materialize Cloud trial (14-day free), connect to Kafka + PostgreSQL sources
@@ -338,7 +338,7 @@ A data-platform practitioner said, in personal communication (October 2025; unpu
 
 **ksqlDB** (Kafka Streams): https://docs.ksqldb.io/
 - **Best For**: Simple Kafka-native streaming aggregations
-- **Limitations**: Single-column join keys only, no SQL-style window functions, approximate COUNT_DISTINCT (HyperLogLog)
+- **Limitations**: Single-column equality join keys only, no SQL analytic `OVER (...)` window functions (supports `WINDOW TUMBLING`/`HOPPING`/`SESSION`), approximate COUNT_DISTINCT (HyperLogLog)
 - **Security Fit**: Good for basic real-time metrics (event counts, simple aggregations), insufficient for complex correlation
 - **Learning Path**: If already using Kafka, ksqlDB is natural choice for simple streaming MVs
 
@@ -354,7 +354,7 @@ A data-platform practitioner said, in personal communication (October 2025; unpu
 
 **q-Hierarchical Dichotomy for IVM**: Berkholz, Keppeler, Schweikardt, "Answering Conjunctive Queries under Updates" (PODS 2017) - https://arxiv.org/abs/1702.06370
 - **Key Finding**: the q-hierarchical conjunctive queries are the ones you can maintain in constant time per update, and for the non-q-hierarchical ones the paper proves a conditional lower bound of roughly N^(1/2) update time (conditional on the OMv conjecture, a standard hardness assumption), so maintenance cost on those grows with the size of the table instead of staying flat
-- **Security Relevance**: Explains why complex correlation rules (non-q-hierarchical queries) force full refresh regardless of platform
+- **Security Relevance**: Shows that for non-q-hierarchical self-join-free conjunctive queries, *simultaneous* sublinear single-tuple update time and sublinear enumeration delay are impossible (it does not rule out linear-in-delta incremental view maintenance for multi-table joins)
 - **Reading Level**: Advanced (computer science theory); skip unless interested in computational complexity foundations
 
 **Netflix ClickHouse at petabyte scale** (5 PB/day, 10.6M events/sec average, peaking ~12.5M, logs searchable within ~20s): "How Netflix optimized its petabyte-scale logging system with ClickHouse" (ClickHouse blog, 2025, Tier C) (https://clickhouse.com/blog/netflix-petabyte-scale-logging)
@@ -430,7 +430,7 @@ A data-platform practitioner said, in personal communication (October 2025; unpu
 ### Polaris (Apache Iceberg Catalog)
 
 **Official Repository**: https://github.com/apache/polaris
-- **Status**: Apache top-level project since 2026-02-19 (entered incubation October 2024), with v1.5.0 released 2026-05-18
+- **Status**: Apache top-level project (entered incubation August 9, 2024; graduated February 15, 2026, announced February 19, 2026; verify latest release at `polaris.apache.org`, e.g. `1.10.0` as of December 2026)
 - **Why Important**: Iceberg-native catalog (vs. Hive Metastore legacy compatibility)
 
 **Snowflake Open Catalog** (managed Apache Polaris, GA; formerly "Polaris Cloud"), docs at https://docs.snowflake.com/en/user-guide/opencatalog/overview (the old `data-cloud/workloads/apache-polaris/` marketing URL 404s as of the July 2026 re-check, and the `open-catalog` marketing page now redirects into Snowflake Horizon)
@@ -450,7 +450,7 @@ A data-platform practitioner said, in personal communication (October 2025; unpu
 **Official Documentation**: https://docs.databricks.com/aws/en/data-governance/unity-catalog
 - **When to Use**: Databricks-committed, Delta Lake primary table format
 - **Features**: Multi-cloud catalog (AWS + Azure + GCP), fine-grained access control
-- **Limitation**: Databricks-centric (not multi-engine like Polaris)
+- **Limitation**: Advanced governance features remain tightly coupled to Databricks (though Unity Catalog implements the Iceberg REST Catalog API for read/write from Spark, Flink, and Trino)
 
 ---
 
@@ -614,9 +614,12 @@ A data-platform practitioner said, in personal communication (October 2025; unpu
 
 **Official Website**: https://www.nist.gov/cyberframework
 - **Relevance**: Framework for organizing security data architecture by CSF function
+  - Govern (GV): Risk management strategy, policies, oversight, and supply-chain governance (added in NIST CSF 2.0, February 2024)
   - Identify (ID): Asset inventory integration
+  - Protect (PR): Access controls, encryption, and data governance
   - Detect (DE): Real-time detection, threat hunting
   - Respond (RS): Incident response workflows, SOAR integration
+  - Recover (RC): Resilience and restoration planning
 
 ---
 
@@ -628,7 +631,7 @@ A data-platform practitioner said, in personal communication (October 2025; unpu
 | **OCSF** | ocsf.io (invite: info@ocsf.io) | Schema mapping, vendor adoption | High (500+ members) |
 | **Trino** | trino.io/slack | Trino queries, connectors, federation | High (3,000+ members) |
 | **Dremio** | community.dremio.com | Dremio Reflections, BI integration | Medium-High (800+ members) |
-| **dbt** | getdbt.com/community | OCSF transformations, data modeling | Very High (10,000+ members) |
+| **dbt** | getdbt.com/community | OCSF transformations, data modeling | Very High (100,000+ active members) |
 | **Dagster** | dagster.io/slack | Data pipeline orchestration | Medium (2,000+ members) |
 | **r/dataengineering** | reddit.com/r/dataengineering | General data engineering discussions | Very High (count in Appendix J.9.3) |
 
@@ -646,7 +649,7 @@ A data-platform practitioner said, in personal communication (October 2025; unpu
 - **When**: Annually (September, virtual + in-person)
 - **Focus**: Apache Iceberg deep-dive, production case studies
 - **Security Relevance**: Highest Iceberg content density
-- **Registration**: subsurfaceconf.com
+- **Registration**: `dremio.com/subsurface/` (virtual Dremio community event; the ASF-sanctioned community conference is Iceberg Summit, `icebergsummit.org`)
 - **Note**: Originally organized by Dremio. The conference continues under Iceberg community sponsorship.
 
 ### Trino Summit
@@ -844,7 +847,7 @@ So use this map as "further reading" for any chapter. Links go to the live essay
 
 **Data Engineering**:
 - "Databricks" (databricks.com/resources/demos): Data + AI Summit talks
-- "Subsurface Conference" (subsurfaceconf.com): Iceberg deep-dives
+- "Subsurface Conference" (`dremio.com/subsurface/`) and Iceberg Summit (`icebergsummit.org`): Iceberg deep-dives
 - "Alex Merced - Data" (youtube.com/@alexmerceddata): Dremio, Iceberg, Apache Arrow
 
 **Security**:
@@ -905,7 +908,7 @@ This directory covers books, documentation, communities, conferences, and though
 **Weeks 1-2: Advanced Concepts**
 - [ ] Read Joe Reis Chapters 5-9 (ingestion, queries, pipelines, transformation)
 - [ ] Read Martin Kleppmann Chapters 3, 10, 11 (storage engines, batch, streaming)
-- [ ] Set up AWS Athena free tier, query security data on S3
+- [ ] Run hands-on AWS Athena queries on S3 ($5.00/TB scanned, 10 MB minimum; no SQL query free tier)
 
 **Weeks 3-4: Tool-Specific Learning**
 - [ ] Read "Trino: The Definitive Guide" (Fuller et al., 2022) or "Apache Iceberg: The Definitive Guide" (Shiran et al., 2024)

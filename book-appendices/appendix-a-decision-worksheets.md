@@ -44,9 +44,9 @@ Check all that apply. Any vendor missing even ONE Tier 1 requirement is immediat
 
 **Compliance Mandates:**
 - [ ] HIPAA (PHI data residency requirements)
-- [ ] GDPR (EU data must remain in EU)
+- [ ] GDPR (Chapter V transfer compliance via adequacy/SCCs; EU-only residency only where contracted or required by sector policy)
 - [ ] PCI-DSS (cardholder data isolation)
-- [ ] FINRA (7-year queryable audit trail)
+- [ ] FINRA Rule 4511(b) / SEA Rule 17a-4 (default 6-year retention for broker-dealer books and records without a shorter rule; 3 years under 17a-4(b), not a blanket 7-year queryable security-telemetry mandate)
 - [ ] FedRAMP (US federal cloud authorization)
 - [ ] SOC 2 Type II (annual audit compliance)
 - [ ] ISO 27001 (information security standard)
@@ -58,10 +58,10 @@ Check all that apply. Any vendor missing even ONE Tier 1 requirement is immediat
 - [ ] Batch acceptable: _______ minute latency tolerance (e.g., 5-15 min for threat hunting)
 - [ ] Dual capability: Streaming (real-time) + batch (historical) in same platform
 
-**Note on the latency line**: the <30 sec figure this book carries through the Marcus scenario is a constructed premise rather than a published rule, since the SEC has issued no such fraud-detection mandate as of this writing. PCI DSS 4.0 will not fill the blank for you either, because Requirement 10.4.1 obliges a daily review of the relevant audit logs and 10.4.1.1 obliges that review to run through automated mechanisms, which is a logging and review obligation rather than a latency one. So fill the blank from an internal detection service level you can defend, or from the text of whichever obligation your own auditors will hold you to.
+**Note on the latency line**: the <30 sec figure this book carries through the Marcus scenario is a constructed premise rather than a published rule, since the SEC has issued no such fraud-detection mandate as of this writing. PCI DSS v4.0.1 (v4.0 retired 2024-12-31) will not fill the blank for you either, because Requirement 10.4.1 obliges a daily review of the relevant audit logs and 10.4.1.1 (mandatory after 2025-03-31) obliges that review to run through automated mechanisms, which is a logging and review obligation rather than a latency one. So fill the blank from an internal detection service level you can defend, or from the text of whichever obligation your own auditors will hold you to.
 
 **Data Format:**
-- [ ] Open table format required (Apache Iceberg V3 spec or later, or Delta Lake; vendor-neutral migration path)
+- [ ] Open table format required (Apache Iceberg V2 or later, or Delta Lake; note AWS Athena supports Iceberg V2 only, so requiring V3 disqualifies Athena)
 - [ ] Proprietary format acceptable (vendor lock-in tolerance)
 - [ ] SQL-queryable format (not raw JSON/CSV without schema)
 
@@ -101,7 +101,7 @@ These requirements heavily influence scoring but don't automatically disqualify.
 **Storage and Query:**
 - [ ] Apache Iceberg table format (multi-engine, Apache governance)
 - [ ] Delta Lake acceptable (Databricks ecosystem)
-- [ ] Multi-engine query capability (swap Trino ↔ Dremio ↔ Athena without data migration)
+- [ ] Multi-engine query capability (swap Trino ↔ Dremio ↔ Athena without data migration; requires shared AWS Glue Catalog and Iceberg Format V2 if Athena is in the rotation)
 - [ ] Federated query (query across SIEM, databases, data lake simultaneously)
 
 **Schema Standardization:**
@@ -239,7 +239,7 @@ Convenient but not decision-driving. Don't let Tier 3 features override Tier 1-2
 ### Constraint 3: Data Sovereignty and Compliance
 
 **1. Data residency requirements:**
-- [ ] GDPR (EU): Customer data must remain in EU data centers
+- [ ] GDPR (EU): Cross-border transfers governed by Chapter V (adequacy/SCCs); confirm whether internal policy or contracts require EU-only residency
 - [ ] China: Data generated in China stays in China (localization laws)
 - [ ] US Federal: FedRAMP, ITAR, or other federal data sovereignty
 - [ ] Multi-region: Different data must stay in different regions (complex)
@@ -272,7 +272,7 @@ Convenient but not decision-driving. Don't let Tier 3 features override Tier 1-2
 **1. Existing vendor relationships influencing decision:**
 - [ ] Splunk incumbent (5+ years deployment, institutional knowledge, existing contract)
 - [ ] AWS commitment (AWS Enterprise Support, heavy AWS investment, prefer AWS-native)
-- [ ] Microsoft 365 E5 licensing (the Sentinel benefit is a data grant of up to 5 MB per user per day for Microsoft 365 E5/A5/F5/G5 and the matching Security SKUs, not a free SIEM; Office 365 E5 alone does not qualify)
+- [ ] Microsoft 365 E5 licensing (the Sentinel benefit is a data grant of up to 5 MB per user per day for four specific M365 log types only: Entra ID sign-in/audit, Defender for Cloud Apps discovery, Purview Information Protection, and M365 advanced hunting, for eligible M365 E5/A5/F5/G5 and matching Security SKUs, not general telemetry or a free SIEM; Office 365 E5 alone does not qualify)
 - [ ] Other cloud commitment: [ ] Azure [ ] GCP
 
 **2. Vendor consolidation preference:**
@@ -391,9 +391,9 @@ Convenient but not decision-driving. Don't let Tier 3 features override Tier 1-2
 
 **Candidate Platforms**:
 - ✓ Iceberg + S3 (S3 lifecycle automated, Athena reads restored Glacier Flexible/Deep Archive objects only on Apache Hive tables, not Iceberg tables, so cold Iceberg data needs Glacier Instant Retrieval or a restore-and-copy step before Athena/Trino can query it, snapshot isolation immutable, Parquet codecs)
-- ⚠ Splunk (archive to S3 separate from indexed, archived data NOT queryable via SPL, which disqualifies it for "queryable 7-year retention")
+- ⚠ Splunk (local-disk archive vs. SmartStore and Splunk Cloud Federated Search for Amazon S3, which queries Glue/S3 Parquet/JSON/CSV directly via `sdselect`/SPL2 at per-scan/DSU cost and higher latency)
 - ✓ Delta Lake + Cloud (Azure/AWS/GCS lifecycle, Spark on cold tiers, versioned Delta transaction log, Parquet codecs)
-- ⚠ ClickHouse (manual TTL policies, cold tier query slow without tier transparency, DELETE supported so not immutable by default; an audit risk for compliance-first use)
+- ⚠ ClickHouse (automated `TTL ... TO VOLUME`/`TO DISK` policies handle multi-volume hot/cold tiering transparently; note `DELETE` is supported unless RBAC or object-lock WORM policies block mutations, matching Iceberg and Delta)
 
 ---
 
@@ -459,7 +459,7 @@ For each Tier 3 requirement, score: 1 = supported, 0 = not supported. Add direct
 
 | Vendor/Platform | Tier 3 Req #1 | Tier 3 Req #2 | Tier 3 Req #3 | Tier 3 Req #4 | **Tier 3 Total** |
 |-----------------|---------------|---------------|---------------|---------------|------------------|
-| Example: Dremio Cloud | 1 (ML via SageMaker) | 1 (Threat intel API) | 1 (Compliance templates) | 1 (Exec dashboards) | **4** |
+| Example: Dremio Cloud | 1 (external ML, e.g. SageMaker; not built in) | 1 (external TIP API; not built in) | 1 (external compliance tooling; not built in) | 1 (external BI, e.g. Power BI; not built in) | **4** |
 | Example: Self-hosted Trino | 0 (No built-in ML) | 1 (API integration) | 0 (No templates) | 0 (Build custom) | **1** |
 | _________________ | ___ | ___ | ___ | ___ | ______ |
 | _________________ | ___ | ___ | ___ | ___ | ______ |
@@ -693,20 +693,20 @@ Total Retention = Hot + Warm + Cold
 
 ### Step 2: Traditional SIEM Cost Model
 
-**SIEM Pricing Reality** (Splunk G-Cloud 14 anchor dated 2024-04-23; Sentinel rates verified live against the Azure Retail Prices API on 2026-07-06, both reproducing the figures below exactly; reconfirm before procurement, since list prices move). The schema-on-read and Sentinel rates are the two that feed the model below and are anchored, the schema-on-read band against the G-Cloud 14 published list (see the anchor note after Step 2), Sentinel against Microsoft's public list (Sources, below). The Elastic and QRadar rows are directional vendor-shape figures (Tier C), included for orientation and not used in any calculation:
+**SIEM Pricing Reality** (Splunk G-Cloud 14 historical anchor dated 2024-04-23; framework `RM1557.14` expired 2026-10-28 and was superseded by G-Cloud 15 `RM1557.15`; Sentinel rates verified live against the Azure Retail Prices API on 2026-07-06 and re-checked 2026-12 in Appendix G; reconfirm before procurement, since list prices move). The schema-on-read and Sentinel rates are the two that feed the model below and are anchored, the schema-on-read band against the G-Cloud 14 published list (see the anchor note after Step 2), Sentinel against Microsoft's public list (Sources, below). The Elastic and QRadar rows are directional vendor-shape figures (Tier C), included for orientation and not used in any calculation:
 
 | SIEM Platform | Pricing Model | Cost Range (per GB/day) | 7-Year Retention Support |
 |---------------|---------------|------------------------|-------------------------|
-| **Schema-on-read SIEM** | Ingest volume licensing | $300-$400/GB/day/year (platform; +ES ~2×), G-Cloud-14-anchored, see note after Step 2 | ⚠ Hot only (archive to S3 not queryable) |
-| **Microsoft Sentinel** | Consumption (GB ingested + GB retained) | $2.96-$5.22/GB ingested, plus retention per GB-month (Microsoft public list, see Sources) | ✓ Cold tier queryable (slow) |
-| **Elastic SIEM** | Self-hosted or cloud, node-based | $15K-$50K/month base + storage (directional, Tier C) | ⚠ Warm/hot only (cold archive manual) |
+| **Schema-on-read SIEM** | Ingest volume licensing | $300-$400/GB/day/year (platform; ES adds +56.5% Cloud / +25% self-hosted at 2 TB/day), G-Cloud-14-anchored (historical), see note after Step 2 | ⚠ SmartStore / Federated Search for S3 available (per-scan/DSU cost) |
+| **Microsoft Sentinel** | Consumption (GB ingested + GB retained) | $2.96-$5.22/GB at smaller tiers; East US 2,000 GB/day Commitment Tier is $2.40/GB ($4,800/day), Data Lake tier $0.05/GB ingest + $0.10/GB processing (see Appendix G) | ✓ Cold / Data Lake tier queryable |
+| **Elastic SIEM** | Self-hosted or cloud, node-based | $15K-$50K/month base + storage (directional, Tier C) | ✓ Automated ILM Cold & Frozen searchable snapshots on S3/GCS/Blob |
 | **IBM QRadar** | EPS (events per second) licensing | 10,000 EPS = $80K-$150K/year (directional, Tier C) | ⚠ Hot only |
 
 **Schema-on-Read SIEM Cost Calculation** (2 TB/day example):
 - Base licensing: 2,000 GB/day × $300/GB/day/year = **$600,000/year**
 - Hot retention only: 30-90 days (compliance gap for 7-year requirement)
 - Archive to S3: Additional $7K/month S3 storage for 5.1 PB cold = $84K/year
-- **Problem**: Archived data NOT queryable via Splunk SPL, so it requires separate tooling
+- **Problem**: S3 archive searches require SmartStore or Federated Search for S3 (`sdselect`/SPL2) with separate per-scan/DSU billing and latency
 - **Total**: $684K/year (but fails 7-year queryable retention requirement)
 
 **Microsoft Sentinel Cost Calculation** (2 TB/day example; ingestion and retention priced separately):
@@ -719,7 +719,7 @@ Traditional SIEM pricing breaks at petabyte scale. For 7-year compliance retenti
 - **2 TB/day**: $1.24M-$1.74M/year (SIEM cost-prohibitive)
 - **10 TB/day**: $6.2M-$8.7M/year (SIEM infeasible)
 
-**Published-list anchor (UK G-Cloud 14).** These bands are grounded in Splunk's public-sector framework pricing. The G-Cloud 14 EMEA distributor schedule (April 2024) lists Splunk Cloud platform ingest on a declining per-GB/day curve, from $2,049/GB/day/year at 5-9 GB/day down to $793.50 at the 2,000-4,999 GB/day band (2 TB/day) and $764.75 above 5,000 GB/day, with the self-hosted Enterprise term license on a parallel curve ($598/GB/day/year at 2 TB/day). Splunk Enterprise Security, the correlation and detection-content layer an actual SOC runs, is a separate per-GB/day subscription on top, adding $448.50/GB/day/year at the 2 TB/day band, so two rates matter and they differ by roughly 2×. The platform-only schema-on-read baseline is $598-794/GB/day/year of published list at 2 TB/day, which after the 30-50% enterprise discounting that large multi-year Splunk contracts carry is the $300-400/GB/day/year that Step 2's base calculation and Step 4 use, so the $600K above is the discounted-platform floor. The full SOC stack, platform plus Enterprise Security, lists near $1,240/GB/day/year, or roughly $620-870 once discounted, and that is the rate the worked MOAR-variant examples price.
+**Published-list anchor (UK G-Cloud 14).** These bands are grounded in Splunk's public-sector framework pricing. The G-Cloud 14 EMEA distributor schedule (April 2024) lists Splunk Cloud platform ingest on a declining per-GB/day curve, from $2,049/GB/day/year at 5-9 GB/day down to $793.50 at the 2,000-4,999 GB/day band (2 TB/day) and $764.75 above 5,000 GB/day, with the self-hosted Enterprise term license on a parallel curve ($598/GB/day/year at 2 TB/day). Splunk Enterprise Security, the correlation and detection-content layer an actual SOC runs, is a separate per-GB/day subscription on top, adding $448.50/GB/day/year at the 2 TB/day band (+56.5% on Cloud; on self-hosted Enterprise at $598/GB/day/year, ES adds $149.50/GB/day/year, +25%). The platform-only schema-on-read baseline is $598-794/GB/day/year of published list at 2 TB/day, which after the 30-50% enterprise discounting that large multi-year Splunk contracts carry is the $300-400/GB/day/year that Step 2's base calculation and Step 4 use, so the $600K above is the discounted-platform floor. The full SOC stack, platform plus Enterprise Security, lists near $1,240/GB/day/year, or roughly $620-870 once discounted, and that is the rate the worked MOAR-variant examples price.
 
 Marcus's modeled $12M SIEM-expansion figure sits at his full 12 TB/day: Cloud platform ($764.75) plus Enterprise Security ($431.25) at the 5,000+ GB/day band is $1,196/GB/day/year, so 12,000 GB/day is about $14.35M of published list, which the multi-year enterprise discounting described above (the Metropolitan Police locked 10%, and larger multi-year commitments run deeper) brings down to the roughly $12M modeled. The Metropolitan Police's Splunk SaaS deal is a named instance of the discounting at work (GLA decision PCD 1331, signed 2022-11-23, published 2023-09-27; URL in Sources): the Directorate of Professional Standards bought Splunk through reseller CDW for £780K in 2022/23 plus £1.774M ongoing over five years, and the PCD records verbatim that "Splunk have offered a special offer to the MPS, including an overall 10% discount when signing upfront for a 5 year Splunk SaaS solution" against dollar-denominated list prices. The rate Step 4 uses is therefore a floor, platform-only and deeply discounted, sitting beneath a published curve whose full-stack list runs three to four times higher, while Steps 3 and 6 start from that full-stack list and show the discount as a sensitivity.
 
@@ -742,7 +742,7 @@ Marcus's modeled $12M SIEM-expansion figure sits at his full 12 TB/day: Cloud pl
 | Engine | Deployment | Cost Model | Typical Monthly Cost (2 TB/day use case) |
 |--------|-----------|------------|----------------------------------------|
 | **AWS Athena** | Serverless | $5/TB scanned (AWS public list) | $2.5K-$15K/month (depends on query frequency; the worked example below assumes a light 500 TB/month scan) |
-| **Trino (self-hosted)** | EC2/EKS cluster | Compute hours | $8K-$20K/month (r6i.4xlarge × 3-5 nodes; directional, Tier C) |
+| **Trino (self-hosted)** | EC2/EKS cluster | Compute hours | $8K-$20K/month (directional, Tier C; ~11-27 `r6i.4xlarge` nodes at $1.008/hr × 730 hrs/mo; 3-5 `r6i.4xlarge` nodes alone cost ~$2.2K-$3.7K/month + EKS) |
 | **Dremio Cloud** | Managed SaaS | Compute hours + storage | $10K-$25K/month (standard tier; directional, Tier C) |
 | **Starburst Enterprise** | Managed or self-hosted | Compute hours + support | $15K-$35K/month (enterprise support; directional, Tier C) |
 
@@ -751,7 +751,7 @@ SAP completed its acquisition of Dremio in July 2026, so the Dremio Cloud SKU na
 **3. Ingestion Pipeline** (Cribl/Tenzir/OSS; directional, Tier C):
 - See the pipeline cost bands below (Cribl/Tenzir/OSS)
 - Typical: $1.1M-$2M/year (Cribl) or $330K-$720K/year (Tenzir) or $186K-$408K/year (OSS Logstash) for 10 TB/day
-- For 2 TB/day: ~$220K-$400K/year (Cribl) or ~$66K-$144K/year (Tenzir)
+- For 2 TB/day: ~$220K-$400K/year historical hybrid-credit estimate (note: Cribl's published self-managed Standard list verified Dec 2026 in Appendix G is $56K/year up to 2 TB/day; Cloud credits bill separately) or ~$66K-$144K/year (Tenzir)
 
 **4. Lightweight SIEM for Real-Time** (optional, hot tier only; these hot-tier monthly bands are directional infrastructure estimates, Tier C):
 - ClickHouse self-hosted: $3K-$8K/month (hot 30 days only, 60 TB)

@@ -35,7 +35,7 @@ Consider a representative exchange between a security architect and a data engin
 
 The security architect knows what they need, which is threat detection across data sources with long-term retention, and the data engineer knows how to build it with streaming pipelines, table formats, and query engines. Translation friction is what slows collaboration, and the root cause is that the two disciplines evolved in different problem domains.
 
-**Security Operations** is oriented toward threat detection and incident response. Its data is unstructured or semi-structured logs arriving from hundreds of heterogeneous sources. Retention is driven by compliance mandates with fixed timeframes, and the figures teams work to are six years under HIPAA's documentation rule, twelve months of audit log history under PCI DSS, and seven years under the SOX accounting-records regime (D.2 carries the citations and the caveats on each). The query workload is high-cardinality filtering (finding rare events in billions of rows) and the latency requirements combine real-time alerting (seconds to a few minutes, depending on detection type) with interactive investigation (under 60 seconds).
+**Security Operations** is oriented toward threat detection and incident response. Its data is unstructured or semi-structured logs arriving from hundreds of heterogeneous sources. Retention is driven by compliance mandates with fixed timeframes, and the figures teams work to are six years under HIPAA's documentation rule, twelve months of audit log history under PCI DSS v4.0.1, and seven years under the SEC's audit-workpaper rule implementing SOX §802 (D.2 carries the citations and the caveats on each). The query workload is high-cardinality filtering (finding rare events in billions of rows) and the latency requirements combine real-time alerting (seconds to a few minutes, depending on detection type) with interactive investigation (under 60 seconds).
 
 **Business Intelligence** is oriented toward metrics, reporting, and decision-making. Its data is structured, drawn from transactional systems. Retention follows business value, so data is deleted once it's no longer useful. The query workload is aggregation and rollups, summarizing millions of rows to thousands of reporting rows. Batch ETL running hourly or daily is acceptable, and dashboard refresh under 10 seconds satisfies most use cases.
 
@@ -55,7 +55,7 @@ Despite these different profiles, both domains need the same underlying infrastr
 
 **Incident Response**. When a confirmed breach occurs, responders reconstruct attacker activity across weeks or months of historical data. Legal hold requirements mean data must be preserved as evidence, because deletion or modification can create compliance liability. A typical investigation question: "Show me every action taken by this compromised account between August 1 and October 15, across all systems." This requires queryable long-term retention, not just archived storage.
 
-**Compliance Retention**. Retention timeframes are regulatory mandates, not business choices. HIPAA's Security Rule sets a six-year retention period for the documentation it requires, including written records of required actions, activities, and assessments (45 CFR 164.316(b)(2)(i)), so the six-year figure health-care teams run their logs on comes from a documentation rule that internal policy extends to log retention rather than from an explicit log mandate, and some states require longer, so verify against your state health privacy law. PCI DSS v4.0 Requirement 10.5.1 requires twelve months of audit log history, with at least the most recent three months immediately available for analysis. The seven-year figure people attribute to SOX traces to the accounting-records rule at 18 U.S.C. 1520 rather than to any log-retention statute. Auditors will ask for specific records spanning years, and "we archived that to cold storage and can't query it" is not an acceptable answer.
+**Compliance Retention**. Retention timeframes are regulatory mandates, not business choices. HIPAA's Security Rule sets a six-year retention period for the documentation it requires, including written records of required actions, activities, and assessments, running from creation or when last in effect, whichever is later (45 CFR 164.316(b)(2)(i)), so the six-year figure health-care teams run their logs on comes from a documentation rule that internal policy extends to log retention rather than from an explicit log mandate, and some states require longer, so verify against your state health privacy law. PCI DSS v4.0.1 Requirement 10.5.1 (v4.0 retired 2024-12-31) requires twelve months of audit log history, with at least the most recent three months immediately available for analysis. The seven-year figure people attribute to SOX traces to SEC Rule 2-06 (`17 CFR § 210.2-06`, adopted under `18 U.S.C. § 1520(a)(2)` after § 1520(a)(1) set a 5-year statutory floor), which governs external auditors' workpapers rather than issuer security telemetry. Auditors will ask for specific records spanning years, and "we archived that to cold storage and can't query it" is not an acceptable answer.
 
 Real-time alerting (sub-second to a few minutes, depending on detection type), interactive investigation (seconds), and long-term forensics (minutes across years of data) are three fundamentally different query patterns hitting the same underlying data, which is why Appendix I recommends multiple query engines, since no single engine handles all three patterns efficiently.
 
@@ -67,9 +67,9 @@ Real-time alerting (sub-second to a few minutes, depending on detection type), i
 
 *Principle*: Decouple data storage from query processing.
 
-Traditional schema-on-read SIEM approach couples storage and compute:
+Traditional local-disk schema-on-read SIEM deployments couple storage and compute:
 
-- Splunk indexers: Storage (tsidx indexes) + compute (search heads) bundled
+- Splunk indexers (without SmartStore): Storage (tsidx indexes) + compute bundled on indexers (distributed Splunk separates search heads, and SmartStore decouples object-store storage from indexer compute)
 - Elasticsearch cluster: Storage (shards) + compute (query nodes) in same infrastructure
 - Problem: Scaling storage requires scaling compute (expensive, inflexible)
 
@@ -103,14 +103,14 @@ s3://security-logs/
 
 The problems: no schema evolution (adding a new field requires rewriting all historical files), no ACID transactions (concurrent writes cause corruption), no time-travel (no way to query "data as of yesterday").
 
-Table format approach (Iceberg/Delta) addresses all three via a metadata layer that tracks schema versions, file locations, and partitioning strategy; ACID transactions that allow multiple writers (a Spark batch job and a Trino analyst query) to coordinate safely; time-travel (`SELECT * FROM network_flows TIMESTAMP AS OF '2025-10-01 00:00:00'`); and schema evolution that adds fields without rewriting (backward compatible).
+Table format approach (Iceberg/Delta) addresses all three via a metadata layer that tracks schema versions, file locations, and partitioning strategy; ACID transactions with snapshot isolation that allow concurrent writers (for example, Spark and Flink jobs) and readers (an analyst query) to coordinate safely; time-travel (`SELECT * FROM network_flows FOR TIMESTAMP AS OF TIMESTAMP '2025-10-01 00:00:00'` in Trino; Spark omits `FOR` and the second `TIMESTAMP`); and schema evolution that adds fields without rewriting (backward compatible).
 
 **Security Value**:
-- **Safe schema changes**: OCSF schema evolves across minor releases (the current release is v1.10.0, November 2026, as of 2026-11-24) without breaking existing queries
+- **Safe schema changes**: OCSF schema evolves across minor releases (the current release is v1.10.0, November 2026, as of 2026-11-24), though minor releases still carry deprecations and breaking changes that require checking release notes before upgrading producers or queries
 - **Multi-writer coordination**: Real-time ingestion (Kafka → Flink) + batch enrichment (Spark) write to same table safely
 - **Compliance audit trail**: Time-travel enables "show me data as it existed on audit date"
 
-> **Note on DuckLake (April 2026)**: DuckDB Labs shipped DuckLake v1.0 on April 13, 2026, an alternative catalog-and-format design that stores table metadata in a SQL database (DuckDB or any Postgres-compatible store) rather than in a file manifest, while the data files themselves remain Parquet and are compatible with Iceberg readers. The benchmark headline at v1.0 was roughly 100–900× faster streaming ingest than Iceberg's file-manifest approach on the DuckLake team's own tests, which is a significant gap if it holds at scale and across workloads. DuckLake is now shipping and worth tracking, though the SQL-metadata trade-off (metadata durability and multi-engine access depend on the backing database) is a real architectural difference from Iceberg's self-describing file manifests. For a security data lake, it is an emerging option rather than a settled choice; Iceberg and Delta Lake have years of production scale behind them. Watch DuckLake v1.x releases for independent validation of the performance claims before committing to it in a production architecture, since an initial independent reproduction now exists (a modest 2–4× streaming advantage on a single host rather than the headline 100–900×, with reads neutral on byte-identical Parquet), covered in Appendix I.
+> **Note on DuckLake (April 2026)**: DuckDB Labs shipped DuckLake v1.0 on April 13, 2026, an alternative catalog-and-format design that stores table metadata in a SQL database (DuckDB or any Postgres-compatible store) rather than in a file manifest, while flushed data files remain Parquet (inlined streaming rows stay inside the SQL catalog until flushed, so Iceberg readers cannot read inlined rows directly without flushing and exporting metadata). The benchmark headline from DuckLake's April 2026 data-inlining post was 105× faster ingestion and 926× faster queries than Iceberg on the DuckLake team's own tests, which is a significant gap if it holds at scale and across workloads. DuckLake is now shipping and worth tracking, though the SQL-metadata trade-off (metadata durability and multi-engine access depend on the backing database) is a real architectural difference from Iceberg's self-describing file manifests. For a security data lake, it is an emerging option rather than a settled choice; Iceberg and Delta Lake have years of production scale behind them. Watch DuckLake v1.x releases for independent validation of the performance claims before committing to it in a production architecture, since an initial independent reproduction now exists (a modest 2–4× streaming advantage on a single host rather than the headline 100–900×, with reads neutral on byte-identical Parquet), covered in Appendix I.
 
 ---
 
@@ -150,7 +150,7 @@ WHERE s.alert_name = 'Suspicious PowerShell'
   AND s.timestamp > NOW() - INTERVAL '24 hours'
 ```
 
-Three sources (Splunk, PostgreSQL, S3) queried in a single SQL statement, with no data movement required.
+Three sources (external SIEM via commercial Starburst Enterprise, PostgreSQL, S3) queried in a single SQL statement, with no prior ETL loading (matching rows still traverse the network at query time; open-source Trino and Dremio do not ship a built-in Splunk connector).
 
 ---
 
@@ -240,7 +240,7 @@ Raw Logs (S3)  →  Load to Iceberg (raw table)  →  dbt transforms to OCSF (no
               Keep raw + normalized (both queryable)
 ```
 
-**A note on the parsing layer nobody owns**. Before you can normalize a field, someone has to extract it correctly, and that step is less reliable than you'd expect. In 2023, as a customer of Palo Alto (not an employee or vendor), I submitted [PR #294](https://github.com/PaloAltoNetworks/Splunk-Apps/pull/294) to Palo Alto's own Splunk app, fixing roughly 142 broken field extractions. The PAN-OS TRAFFIC and CONFIG logs are positional comma-separated records: one wrong field assignment cascades, and every field after it slides one position into the wrong column. Because it was a public PR, the fix would have shipped to every other customer of that app, not just my organization. It was never merged; the repository is now archived. Parsing is a layer nobody in the chain is paid to own, which means correctness here gets decided (or not) before any normalization framework touches the data. Chapter 3 gives the fuller first-hand account with a figure, and Appendix B catalogs the same failure mode as Anti-Pattern #12, "Mapping Wrong by Construction."
+**A note on the parsing layer nobody owns**. Before you can normalize a field, someone has to extract it correctly, and that step is less reliable than you'd expect. In 2023, as a customer of Palo Alto (not an employee or vendor), I submitted [PR #294](https://github.com/PaloAltoNetworks/Splunk-Apps/pull/294) to Palo Alto's own Splunk app, fixing roughly 142 broken field extractions. The PAN-OS `USERID` and `CONFIG` logs contain positional comma-separated fields where an omitted or shifted field cascades downstream (20 shifted fields in `USERID` and 2 in `CONFIG` in PR #294, while existing `TRAFFIC` extractions were untouched). Because it was a public PR, the fix would have shipped to every other customer of that app, not just my organization. It was never merged; the repository is now archived. Parsing is a layer nobody in the chain is paid to own, which means correctness here gets decided (or not) before any normalization framework touches the data. Chapter 3 gives the fuller first-hand account with a figure, and Appendix B catalogs the same failure mode as Anti-Pattern #12, "Mapping Wrong by Construction."
 
 ---
 
@@ -286,7 +286,7 @@ After building vocabulary, you face concrete decisions: which table format, whic
 
 1. **Table Format (Iceberg vs. Delta Lake)**: Determines query engine flexibility, metadata scalability, vendor lock-in risk, CDC maturity. Most security teams: **Apache Iceberg** (vendor-neutral, multi-engine support) unless Databricks-committed (then Delta Lake).
 
-2. **Catalog Selection (Unity, Polaris, Nessie, Gravitino)**: Your enforcement point for table-level access, which most catalogs grant through vended credentials, and the choice that sets your rollback options and catalog federation. It does not settle row-level security on its own: row and column rules still live in each query engine until engines enforce the row filters and column masks the Iceberg REST spec added (Chapter 6, §6.3). Greenfield security teams: **Polaris** (vendor-neutral, table-level security) unless you need fine-grained access (Unity) or Git workflows (Nessie) or managing multiple catalog types (Gravitino).
+2. **Catalog Selection (Unity, Polaris, Nessie, Gravitino)**: Your enforcement point for table-level access, which most catalogs grant through vended credentials, and the choice that sets your rollback options and catalog federation. It does not settle row-level security on its own: row and column rules still live in each query engine until engines enforce the row filters and column masks the Iceberg REST spec added (Chapter 6, §6.3). Greenfield security teams: **Polaris** (vendor-neutral; table-level RBAC plus external OPA authorization via `polaris.authorization.type=opa`) unless you need Unity Catalog's governance stack, Git workflows (Nessie), or managing multiple catalog types (Gravitino).
 
 3. **Transformation Tools (dbt for Security)**: SQL transformations for OCSF normalization, enrichment, detection rules. Security teams standardize on **dbt** (SQL-based, testing framework, version control, documentation auto-generation).
 
@@ -306,13 +306,13 @@ Security architects who speak both languages can use mature tooling, proven desi
 
 **Practical engagement**:
 
-1. **Attend Data Conferences**: Subsurface (Dremio, fall), Trino Summit (September), Data + AI Summit (June), and ask data engineers "How do you handle high-cardinality filtering?" and "What's your approach to 7-year retention with tiered storage?"
+1. **Attend Data Conferences**: Subsurface (Dremio, timing varies), Trino Summit (December), Data + AI Summit (June), and ask data engineers "How do you handle high-cardinality filtering?" and "What's your approach to 7-year retention with tiered storage?"
 
 2. **Join Online Communities**: the four listed in D.4, plus Trino Slack, framing security problems in data engineering vocabulary (the translation tables in D.7 give you the words)
 
 3. **Follow Thought Leaders**: Joe Reis (LinkedIn + newsletter), Alex Merced (YouTube tutorials), Ryan Blue (Iceberg roadmap), and comment thoughtfully to build relationships
 
-4. **Experiment Hands-On**: DuckDB (duckdb.org), AWS Athena Free Tier, Iceberg Docker (github.com/databricks/iceberg-rest-image, where the old tabular-io path redirects since Databricks acquired Tabular; verified live 2026-07-10), since breaking things teaches more than documentation
+4. **Experiment Hands-On**: DuckDB (duckdb.org), AWS Athena ($5.00/TB scanned, 10 MB minimum; no SQL query free tier), Iceberg Docker (`apache/iceberg-rest-fixture`, the official quickstart image), since breaking things teaches more than documentation
 
 ---
 
@@ -339,8 +339,8 @@ Security architects who speak both languages can use mature tooling, proven desi
 **Data Engineering Equivalent**: Cold tier, Glacier storage, archived partitions
 **Context**:
 - **Security expectation**: "Archived data is queryable" (compliance requirement: 7-year retention)
-- **Data engineering reality**: "Archived = Glacier/cold tier, queryable but slow (minutes vs. seconds)"
-- **SIEM anti-pattern**: "Archived to tape = NOT queryable" (Splunk archives to offline S3, cannot query via SPL)
+- **Data engineering reality**: "Archived = S3 Glacier Instant Retrieval ($0.004/GB-mo) stays synchronously queryable; Flexible Retrieval and Deep Archive require asynchronous restore before Athena can read them (and Athena's `read_restored_glacier_objects` applies to Hive tables, not Iceberg)"
+- **SIEM nuance**: "Archived to offline storage vs. queryable object storage" (Splunk Cloud queries S3/Glue Parquet/JSON/CSV directly via Federated Search for Amazon S3 using `sdselect` or SPL2, and SmartStore keeps warm/cold S3 buckets searchable; the constraint is scan/restore cost and latency)
 **Why It Matters**: When data engineer says "archived," clarify "queryable cold tier" vs. "offline backup"
 
 ---
@@ -419,7 +419,7 @@ Security architects who speak both languages can use mature tooling, proven desi
 **Data Engineering Equivalent**: Hot tier, S3 Standard, frequently accessed partition
 **Context**:
 - **Security pattern**: "Last 7 days queried 100× per day (hot), older data queried 2× per week (cold)"
-- **Data engineering solution**: S3 Standard (hot, $0.023/GB/month) for 7 days, transition to S3 Glacier Deep Archive (~$0.001/GB/month; tier named 2026-07-10 for consistency with A.6, which prices Glacier Flexible Retrieval separately at $0.0036) for older data
+- **Data engineering solution**: S3 Standard (hot, $0.023/GB/month) for the active hunt window (7 days if most queries are recent, or 90 days if 90-day hunts run interactively), transitioning older partitions to S3 Glacier Instant Retrieval ($0.004/GB/month) for synchronous cold queries or Glacier Flexible/Deep Archive (~$0.0036/$0.00099/GB/month) only when asynchronous restore delays are acceptable
 **Why It Matters**: Data engineers design tiered storage based on access patterns, so tell them your query frequency to optimize cost
 
 ---
@@ -430,7 +430,7 @@ Security architects who speak both languages can use mature tooling, proven desi
 **Context**:
 - **Security**: "Check if IP matches IOC list (10M malicious IPs)"
 - **Data engineering**: "JOIN events ON threat_intel_lookup WHERE ip IN (SELECT ip FROM ioc_table)"
-- **Optimization**: Broadcast join for small IOC lists (threshold varies by engine: Spark default ~10MB, configurable higher; Trino and DuckDB handle larger in-memory sets but depend on cluster RAM), partition pruning (date-based IOC refresh)
+- **Optimization**: Broadcast join for small IOC lists (note: Spark defaults to a ~10 MB auto-broadcast threshold, so a 10M-row IOC list typically exceeds hundreds of MB and needs explicit hints, raised thresholds, or a sort-merge/hash join rather than auto-broadcast; Trino and DuckDB depend on worker RAM), partition pruning (date-based IOC refresh)
 **Why It Matters**: IOC lookups = standard database JOINs, which data engineers optimize via indexing, partitioning, and caching
 
 ---
@@ -604,7 +604,7 @@ Security architects who speak both languages can use mature tooling, proven desi
 |---------------------|----------------------------|-------------------------|
 | **Splunk** | Proprietary data lake + query engine | Splunk = tsidx storage + SPL = specialized lakehouse |
 | **Elasticsearch** | Document store + inverted index | Elasticsearch = JSON storage + search engine, not optimized for columnar analytics |
-| **Logstash** | ETL pipeline / data ingestion tool | Logstash = Ruby-based ETL; data engineers commonly reach for Kafka, Airbyte, dbt, or Spark depending on the pattern, with Fivetran as one option, not the default |
+| **Logstash** | ETL pipeline / data ingestion tool | Logstash = JVM-based pipeline engine (Java execution engine default since 7.0; legacy Ruby engine removed in 8.0) executing Java and JRuby plugins; data engineers commonly reach for Kafka, Airbyte, dbt, or Spark depending on the pattern, with Fivetran as one option, not the default |
 | **Kibana** | BI dashboard tool | Kibana = Elasticsearch-specific, data engineers use Tableau/Grafana/QuickSight |
 | **Sysmon** | Data source / telemetry producer | Sysmon = Windows endpoint monitoring (data source, not processing tool) |
 | **Zeek** | Data source / telemetry producer | Zeek = Network monitoring (produces logs, not SIEM) |
@@ -706,7 +706,7 @@ For data engineers reading this book, here are security terms translated into da
 **What security architects often assume**: Data engineers will deprioritize access control and audit requirements unless pushed.
 
 **How data engineers think about it**: They care deeply about access control, audit logging, and compliance, just under different terminology:
-- Security: "Row-level security" → Data engineering: "Predicate pushdown filtering by user role"
+- Security: "Row-level security" → Data engineering: "Row filters / row-level access control (predicate pushdown is a query-optimizer I/O optimization, not an authorization control)"
 - Security: "Audit trail" → Data engineering: "Query logs, access logs, change tracking"
 - Security: "Data sovereignty" → Data engineering: "Regional data residency, partition by geography"
 

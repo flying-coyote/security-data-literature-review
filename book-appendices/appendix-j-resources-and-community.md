@@ -33,7 +33,7 @@ Flink earns its operational complexity for teams with a genuine sub-5-second det
 - you're keeping real per-entity state like rolling user baselines or session windows
 - the latency budget is tight enough that a micro-batch model won't clear it
 
-If those three things are true, Flink is the right tool and the JVM/Scala learning curve is a cost worth paying. If they're not, you'll spend the complexity budget and get latency you didn't need.
+If those three things are true, Flink is the right tool and the JVM learning curve is a cost worth paying (Flink 2.0 removed the Scala APIs; Flink SQL and PyFlink cover non-Java teams). If they're not, you'll spend the complexity budget and get latency you didn't need.
 
 It's best for mission-critical real-time detection at sub-5-second latency, stateful stream processing, and exactly-once delivery.
 
@@ -73,7 +73,7 @@ PCI DSS is the standard people most often reach for on that first bullet, and it
 **When NOT to use**:
 - Batch-only workloads (use Spark instead)
 - Simple filtering/aggregation (DuckDB Lambda sufficient, Appendix I.5)
-- Team lacks JVM/Scala expertise (steep learning curve)
+- Team lacks JVM/Java expertise (or SQL/Python familiarity for Flink SQL/PyFlink)
 
 **Resources**:
 - Official docs: https://flink.apache.org/
@@ -84,9 +84,9 @@ PCI DSS is the standard people most often reach for on that first bullet, and it
 
 ### J.1.2 Apache Spark Structured Streaming
 
-If a team already runs Spark for batch, structured streaming is usually the streaming engine I'd reach for first, because the win is keeping one codebase and one operational model rather than raw latency, so your on-call rotation doesn't have to learn a second framework. The micro-batch model means you're living in the 2-10 second latency range rather than the sub-second range, and for most security work (OCSF normalization on the way in, continuous CloudTrail enrichment, rolling aggregations) that's fine. So the question I'd actually ask is whether you can tolerate micro-batch latency, and if you can, the unified codebase argument tends to win over Flink's lower latency.
+If a team already runs Spark for batch, structured streaming is usually the streaming engine I'd reach for first, because the win is keeping one codebase and one operational model rather than raw latency, so your on-call rotation doesn't have to learn a second framework. Micro-batch engines reach end-to-end latencies down to ~100 ms in memory (2-10 seconds typically reflects object-store/Iceberg commit intervals rather than micro-batching itself), and for most security work (OCSF normalization on the way in, continuous CloudTrail enrichment, rolling aggregations) that's fine. So the question I'd actually ask is whether you can tolerate micro-batch latency, and if you can, the unified codebase argument tends to win over Flink's lower latency.
 
-It's best for streaming inside an existing Spark deployment, micro-batch processing where 2-10 second latency is acceptable, and a single batch-plus-streaming codebase.
+It's best for streaming inside an existing Spark deployment, micro-batch processing where sub-second to multi-second commit latency is acceptable, and a single batch-plus-streaming codebase.
 
 **Security use cases**:
 - Streaming OCSF normalization (Appendix H.4)
@@ -168,7 +168,7 @@ It's best for serverless ingestion to S3/Iceberg, simple transformations, no inf
 - **Serverless**: No cluster management, automatic scaling
 - **Lambda transformations**: Inline data enrichment, filtering
 - **Direct S3 delivery**: Batching, partitioning, compression built-in
-- **Buffered delivery**: a buffer interval on the order of 60-90 seconds is typical, and it's configurable; this is a documented service characteristic, so check the current Amazon Data Firehose buffering-hints docs for the exact bounds [Tier C, vendor-documented behavior]
+- **Buffered delivery**: `IntervalInSeconds` supports 0 to 900 seconds (default 300s; 0s disables time buffering for S3/Iceberg where dynamic partitioning is not enabled); check current Amazon Data Firehose buffering-hints docs [Tier C, vendor-documented behavior]
 
 **When to use Firehose**:
 - AWS-committed architecture
@@ -179,7 +179,7 @@ It's best for serverless ingestion to S3/Iceberg, simple transformations, no inf
 **When NOT to use**:
 - Complex stateful processing (use Flink)
 - Multi-cloud (AWS-only service)
-- <30 second latency (buffer adds 60-90 sec delay)
+- <30 second latency when configured with higher buffer intervals (or with dynamic partitioning enabled)
 
 **Resources**:
 - Official docs: https://aws.amazon.com/firehose/ (service renamed Amazon Data Firehose; the old kinesis/data-firehose path redirects)
@@ -215,7 +215,7 @@ import great_expectations as gx
 
 # Load Iceberg table as Great Expectations dataset
 context = gx.get_context()
-datasource = context.sources.add_spark("iceberg_source")
+datasource = context.data_sources.add_spark("iceberg_source")  # GX Core 1.x API
 data_asset = datasource.add_dataframe_asset(name="cloudtrail")
 
 # Define expectations for OCSF schema compliance
@@ -286,7 +286,7 @@ It's best for transformation testing, SQL-based workflows, version-controlled pi
 {{
   config(
     materialized='incremental',
-    file_format='iceberg',
+    table_format='iceberg',
     partition_by=['event_date']
   )
 }}
@@ -294,7 +294,7 @@ It's best for transformation testing, SQL-based workflows, version-controlled pi
 SELECT
     4001 as class_uid,
     4 as category_uid,
-    from_unixtime(ts) as time,
+    CAST(ts * 1000 AS BIGINT) as time,  -- OCSF timestamp_t: UTC epoch ms (use time_dt for ISO 8601)
     DATE(from_unixtime(ts)) as event_date,
 
     STRUCT(
@@ -316,8 +316,10 @@ SELECT
     ) as connection_info,
 
     STRUCT(
-        CAST(orig_bytes AS BIGINT) as bytes_in,
-        CAST(resp_bytes AS BIGINT) as bytes_out
+        CAST(orig_bytes AS BIGINT) as data_bytes_out,  -- L4 payload src -> dst
+        CAST(resp_bytes AS BIGINT) as data_bytes_in,   -- L4 payload dst -> src
+        CAST(orig_ip_bytes AS BIGINT) as bytes_out,    -- L3 bytes src -> dst
+        CAST(resp_ip_bytes AS BIGINT) as bytes_in      -- L3 bytes dst -> src
     ) as traffic
 
 FROM {{ source('raw', 'zeek_conn') }}
@@ -350,9 +352,10 @@ models:
 
       - name: src_endpoint.ip
         description: "Source IP address"
-        tests:
+        data_tests:
           - not_null
-          - matches_regex:
+          # Regex checks require an external package such as dbt_expectations:
+          - dbt_expectations.expect_column_values_to_match_regex:
               regex: '^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$'
 ```
 
@@ -378,7 +381,7 @@ It's best for lightweight data quality monitoring, SQL-based checks, dropping in
 - Monitor ingestion pipeline health (detect dropped logs before they become detection gaps)
 - Validate OCSF field completeness after transformation
 - Alert on unexpected data volume changes (sudden drops may indicate collection failure)
-- Custom SQL-based quality checks without Python dependencies
+- Custom SQL-based quality checks without authoring Python (`soda-core` itself runs as a Python CLI/library; automated anomaly monitoring requires Soda Cloud)
 
 **Key capabilities**:
 - **YAML-based checks**: Define quality rules in simple YAML (no code required)
@@ -787,7 +790,7 @@ It's best for experiment tracking, a model registry, deployment orchestration, a
 
 ### J.6.1 Apache Iceberg
 
-Iceberg is the one tool in this appendix I'd argue for without much hedging, because it's the format the whole architecture in this book rests on: it lets Trino, Dremio, Spark, and Athena read the same tables without copying data or locking you to one engine. For security, that multi-engine freedom is the difference between a lakehouse you can evolve and a vendor you can't leave. The features I lean on most are the ones that matter specifically for security work: ACID so reads stay consistent while ingestion writes, and time-travel so the historical snapshot you query during forensics is the data as it actually stood, not as it's been rewritten since. The Iceberg V3 features that shipped through 2025 (deletion vectors, row lineage, table encryption) are worth tracking for security in particular, and by mid-2026 the engines have mostly caught up. Snowflake's Iceberg V3 support went GA in early May 2026, and DuckDB's iceberg extension reads and writes V3 deletion vectors as Puffin sidecar files as of its 1.5.3 release [Tier C, vendor release notes/announcements; verify current version support before relying on it]. So the format has moved from spec to something you can actually build on. The V4 spec is a different story, because milestone #58 on GitHub has sat at two open proposals with nothing closed since late 2025. So the milestone itself looks dormant even though the real V4 design work (manifest write support, the adaptive metadata tree, single-file commits) has been moving in pull requests outside it. Treat V4 as something to watch rather than plan around, and pin to the version your engines actually support before you count on any one feature. The performant-architecture chapter of the handbook makes the full case; this is the short version.
+Iceberg is the one tool in this appendix I'd argue for without much hedging, because it's the format the whole architecture in this book rests on: it lets Trino, Dremio, Spark, and Athena read the same tables without copying data or locking you to one engine. For security, that multi-engine freedom is the difference between a lakehouse you can evolve and a vendor you can't leave. The features I lean on most are the ones that matter specifically for security work: ACID so reads stay consistent while ingestion writes, and time-travel so the historical snapshot you query during forensics is the data as it actually stood, not as it's been rewritten since. The Iceberg V3 features that shipped through 2025 (deletion vectors, row lineage, table encryption) are worth tracking for security in particular, and by mid-2026 the engines have mostly caught up. Snowflake's Iceberg V3 support went GA in early May 2026, and DuckDB's iceberg extension reads and writes V3 deletion vectors as Puffin sidecar files as of its 1.5.3 release [Tier C, vendor release notes/announcements; verify current version support before relying on it]. So the format has moved from spec to something you can actually build on. The V4 spec remains open as GitHub milestone #58, and PR #16025 (*V4 Adaptive Metadata Tree Spec Changes*) merged into `main` on 2026-10-14 inside that milestone. Treat V4 as something to watch rather than plan around, and pin to the version your engines actually support before you count on any one feature. The performant-architecture chapter of the handbook makes the full case; this is the short version.
 
 It's best for a multi-engine lakehouse, ACID guarantees, schema evolution, and production-scale security data.
 
@@ -1136,7 +1139,7 @@ Of all the communities in this appendix, the OCSF Slack is the one where I think
 
 ---
 
-### J.11.2 Linux Foundation Data Projects
+### J.11.2 Open-Source Foundations (Apache Software Foundation and Linux Foundation)
 
 **Apache Software Foundation (ASF)**
 
@@ -1148,7 +1151,7 @@ Of all the communities in this appendix, the OCSF Slack is the one where I think
 
 **How to engage**:
 - Join project mailing lists (dev@, user@)
-- Attend ApacheCon conferences (North America, Europe, Asia)
+- Attend Community Over Code conferences (formerly ApacheCon; ASF is an independent 501(c)(3), separate from the Linux Foundation)
 - Contribute: Bug reports, documentation, code patches
 
 **Why engage**: the roadmap for the tools you depend on is open to influence, and security use cases tend to be underrepresented in these projects, so a clear case from a security team carries more weight than its numbers would suggest.
@@ -1191,7 +1194,7 @@ Of all the communities in this appendix, the OCSF Slack is the one where I think
 
 **Example**:
 - CIS Control 8 (Audit Log Management): 90-day retention → Informs Iceberg partitioning strategy (Appendix I.2.3)
-- CIS Control 12 (Network Infrastructure Management): Network flow logs → VPC Flow aggregation (Appendix I.5.3)
+- CIS Control 13 (Network Monitoring and Defense), Safeguard 13.6: Network flow logs → VPC Flow aggregation (Appendix I.5.3)
 
 ---
 
@@ -1253,7 +1256,7 @@ If I had to spend a limited conference budget, I wouldn't split it evenly across
 
 **RSA Conference**
 
-**When**: Late April to early May, annually
+**When**: Spring (varies February–May; RSAC 2026 ran March 23–26)
 **Where**: San Francisco + regional (Europe, Asia-Pacific)
 **Focus**: Enterprise security, vendor expo, practitioner talks
 
@@ -1307,7 +1310,7 @@ If I had to spend a limited conference budget, I wouldn't split it evenly across
 **What to track**:
 
 **Apache Iceberg releases** (https://iceberg.apache.org/releases/):
-- New maintenance procedures (e.g., position delete rewriting added in 1.4)
+- New maintenance procedures (e.g., position delete rewriting added in 1.3.0 via PRs #7389 and #7572)
 - Performance improvements (file scanning, metadata handling)
 - Breaking changes (major version upgrades)
 
