@@ -39,8 +39,8 @@ The files moved here from the repository root, and one from `.claude/`, on 2026-
 
 | File | Date | What it is | Status | Old path |
 |---|---|---|---|---|
-| [EXPERT-INTERVIEW-GUIDE-JAKE-THOMAS.md](expert-interviews/EXPERT-INTERVIEW-GUIDE-JAKE-THOMAS.md) | 2025-10-16 | Interview guide on DuckDB edge processing and security data volumes | Not scheduled (line 18); context re-pulled 2026-07-16 (line 12) | `EXPERT-INTERVIEW-GUIDE-JAKE-THOMAS.md` |
-| [EXPERT-INTERVIEW-GUIDE-LISA-CAO.md](expert-interviews/EXPERT-INTERVIEW-GUIDE-LISA-CAO.md) | 2025-11-26 | Interview guide on the catalog landscape (Gravitino, Polaris, XTable) | Not scheduled (line 16); refresh-before-scheduling banner of 2026-07-10 | `EXPERT-INTERVIEW-GUIDE-LISA-CAO.md` |
+| [EXPERT-INTERVIEW-GUIDE-DUCKDB-EDGE.md](expert-interviews/EXPERT-INTERVIEW-GUIDE-DUCKDB-EDGE.md) | 2025-10-16 | Interview guide on DuckDB edge processing and security data volumes (anonymized 2026-12-31) | Not scheduled; no interview held | *(renamed from 2025-10-16 draft)* |
+| [EXPERT-INTERVIEW-GUIDE-CATALOG-LANDSCAPE.md](expert-interviews/EXPERT-INTERVIEW-GUIDE-CATALOG-LANDSCAPE.md) | 2025-11-26 | Interview guide on the catalog landscape (Gravitino, Polaris, XTable) (anonymized 2026-12-31) | Not scheduled; no interview held; refresh-before-scheduling banner of 2026-07-10 | *(renamed from 2025-11-26 draft)* |
 
 ## Current pass
 

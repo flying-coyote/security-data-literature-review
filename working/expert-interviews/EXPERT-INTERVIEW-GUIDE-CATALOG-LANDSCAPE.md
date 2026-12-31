@@ -1,15 +1,15 @@
 ---
 type: operating-doc
-title: "Expert Interview Guide: Lisa Cao (Catalog Landscape — Gravitino, Polaris, XTable)"
+title: "Expert Interview Guide: Outside Catalog Maintainer (Catalog Landscape — Gravitino, Polaris, XTable)"
 created: 2025-11-26
 tags: [expert-interview, catalog-landscape, gravitino, xtable, iceberg, hypothesis-validation]
 ---
 
-# Expert Interview Guide: Lisa Cao (Datastrato)
+# Expert Interview Guide: Outside Catalog Maintainer
 
-> **⚠️ Refresh before scheduling (2026-07-10 check)**: two claims in this guide's context/probes have no bibliography support — do NOT quote them to Lisa: the "Gartner: 64% architects concerned about format lock-in / 42% cite XTable" survey (no such entry exists; untraceable-Gartner-percentage pattern) and the broad Gravitino adopter list "Uber, Apple, Intel" (only Pinterest is confirmed via the cited article; the rest is verify-before-citing). Re-pull the context section from the current bibliography before the interview.
+> **⚠️ Refresh before scheduling (2026-07-10 check)**: two claims in this guide's context/probes have no bibliography support — do NOT quote them to the interviewee: the "Gartner: 64% architects concerned about format lock-in / 42% cite XTable" survey (no such entry exists; untraceable-Gartner-percentage pattern) and the broad Gravitino adopter list "Uber, Apple, Intel" (only Pinterest is confirmed via the cited article; the rest is verify-before-citing). Re-pull the context section from the current bibliography before the interview.
 
-**Interviewee**: Lisa Cao
+**Interviewee**: an outside catalog maintainer (name withheld pending confirmation)
 **Affiliation**: Datastrato (Gravitino project)
 **Expertise**: Catalog management, table format interoperability, data lakehouse infrastructure
 **Interview Focus**: Gravitino adoption, catalog landscape, XTable/format portability
@@ -243,7 +243,7 @@ tags: [expert-interview, catalog-landscape, gravitino, xtable, iceberg, hypothes
 
 ### Immediate (Within 24 hours)
 1. **Transcribe Interview**: Key quotes, quantitative data, production examples
-2. **Update MASTER-BIBLIOGRAPHY.md**: Add Lisa Cao as evidence source
+2. **Update MASTER-BIBLIOGRAPHY.md**: Add the outside catalog maintainer as evidence source (only if interviewed and confirmed)
 3. **Hypothesis Updates**:
    - Formalize H-ARCH-03 if sufficient evidence gathered
    - Update XTable status in Gap Analysis (production-ready vs emerging)
@@ -256,9 +256,9 @@ tags: [expert-interview, catalog-landscape, gravitino, xtable, iceberg, hypothes
 6. **Book Integration**: Update Chapter 9 with catalog guidance
 
 ### Follow-up Interviews
-7. **References**: Contact any practitioners Lisa recommends
-8. **Validation**: Cross-reference Lisa's insights with other experts (Jake Thomas, a data-platform practitioner)
-9. **IT Harvest**: Coordinate catalog vendor data with Lisa's insights
+7. **References**: Contact any practitioners the interviewee recommends
+8. **Validation**: Cross-reference insights with other experts (the DuckDB-edge practitioner, a data-platform practitioner)
+9. **IT Harvest**: Coordinate catalog vendor data with the interviewee's insights
 
 ---
 
@@ -266,7 +266,7 @@ tags: [expert-interview, catalog-landscape, gravitino, xtable, iceberg, hypothes
 
 **Recording**:
 - [ ] Request permission to record (for accuracy, not publication)
-- [ ] Clarify attribution: "Lisa Cao, Datastrato" vs "industry expert" vs anonymous
+- [ ] Clarify attribution: named maintainer vs anonymous (if an interview is ever held)
 
 **Consent for Use**:
 - [ ] Academic publication (journal articles)
@@ -283,17 +283,17 @@ tags: [expert-interview, catalog-landscape, gravitino, xtable, iceberg, hypothes
 
 ## Prepared Follow-ups
 
-### If Lisa Provides Metrics
+### If the Interviewee Provides Metrics
 - "Can I cite these numbers in the book? What attribution would you prefer?"
 - "Are these public metrics or confidential? Can I reference in academic publication?"
 - "What's the source of these metrics? (Internal Datastrato data, user surveys, Apache project stats)"
 
-### If Lisa Describes Production Deployments
+### If the Interviewee Describes Production Deployments
 - "Can you share organization name, or should I keep this anonymous?"
 - "What scale? (Data volumes, user count, queries/day)"
 - "How long has this been in production? Any incident/downtime history?"
 
-### If Lisa Identifies Gaps in My Understanding
+### If the Interviewee Identifies Gaps in My Understanding
 - "What resources would help me understand this better?"
 - "Is there documentation/architecture diagrams I should review?"
 - "Would another expert be better positioned to answer this?"

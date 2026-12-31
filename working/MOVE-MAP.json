@@ -64,11 +64,11 @@
     },
     {
       "from": "EXPERT-INTERVIEW-GUIDE-JAKE-THOMAS.md",
-      "to": "working/expert-interviews/EXPERT-INTERVIEW-GUIDE-JAKE-THOMAS.md"
+      "to": "working/expert-interviews/EXPERT-INTERVIEW-GUIDE-DUCKDB-EDGE.md"
     },
     {
       "from": "EXPERT-INTERVIEW-GUIDE-LISA-CAO.md",
-      "to": "working/expert-interviews/EXPERT-INTERVIEW-GUIDE-LISA-CAO.md"
+      "to": "working/expert-interviews/EXPERT-INTERVIEW-GUIDE-CATALOG-LANDSCAPE.md"
     },
     {
       "from": ".claude/mcp-server-spec.md",

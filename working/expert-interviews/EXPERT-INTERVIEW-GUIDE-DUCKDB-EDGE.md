@@ -1,19 +1,19 @@
 ---
 type: engagement
-title: "Expert Interview Guide: Jake Thomas (Okta) — DuckDB Edge Processing and Security Data Volumes"
+title: "Expert Interview Guide: Outside Practitioner (DuckDB Edge Processing) — DuckDB Edge Processing and Security Data Volumes"
 created: 2025-10-16
-tags: [expert-interview, jake-thomas, okta, duckdb, isolation-first-security]
+tags: [expert-interview, outside-practitioner, okta, duckdb, isolation-first-security]
 ---
 
-# Expert Interview Guide: Jake Thomas (Okta)
+# Expert Interview Guide: Outside Practitioner (DuckDB Edge Processing)
 
 > **Status (2026-11-22)**: this is a planning document, and no interview was held. The placeholder bibliography entry described below was removed on 2026-08-12 and replaced by the "Okta Security Analytics with DuckDB — Data Council 2024 talk" entry, which cites his public talk; see the Boundary note in MASTER-BIBLIOGRAPHY.md. Julien Hurault's write-up, graded Evidence Level A below as of 2026-06-05, is Level B in the bibliography since the 2026-08-19 tier audit and is cited as Tier C in the book appendices.
 
-> **⚠️ Refresh before scheduling (2026-07-10 check)**: three figures in this guide's pre-interview context have since been withdrawn or flagged in MASTER-BIBLIOGRAPHY — do NOT quote them to Jake: Shell 57TB/day (entry withdrawn 2026-06-05), DuckDB "used at Facebook/Google/Airbnb" (removed 2026-07-10, no primary), and "6+ million monthly downloads" (uncatalogued; the verified v1.0.0-announcement phrasing is "download counts are in the millions each month"). Re-pull the context section from the current bibliography before the interview.
+> **⚠️ Refresh before scheduling (2026-07-10 check)**: three figures in this guide's pre-interview context have since been withdrawn or flagged in MASTER-BIBLIOGRAPHY — do NOT quote them to the interviewee: Shell 57TB/day (entry withdrawn 2026-06-05), DuckDB "used at Facebook/Google/Airbnb" (removed 2026-07-10, no primary), and "6+ million monthly downloads" (uncatalogued; the verified v1.0.0-announcement phrasing is "download counts are in the millions each month"). Re-pull the context section from the current bibliography before the interview.
 
-> **Re-pulled 2026-07-16**: the three figures flagged above are gone from the sections below. The Shell 57TB/day line is replaced in two places — the H1-VOLUME-07 status note now cites the surviving Cloudflare 6M req/sec production leg, and the Section 4 ask-script quote now cites Okta's own serverless-DuckDB figure (1M DuckDB invocations/day, 250 GB/min peak, from Julien Hurault's write-up, Evidence Level A at the time; Level B since 2026-08-19) — since a number about Jake's own employer gives him something concrete to confirm or correct rather than a withdrawn figure about a company he has no connection to. The "used at Facebook/Google/Airbnb" line is removed with no replacement, because no primary source for it was ever located. "6+ million monthly downloads" is corrected to the v1.0.0 announcement's verbatim phrasing, "download counts are in the millions each month." The corpus and hypothesis context throughout this guide is current as of this pull: 229 catalogued entries (227 tiered, 41.9% Level A, per `scripts/count_reconcile.py`) and the 2026-07-13 rubric rescore recorded in PUBLICATION-MANUSCRIPT.md §3.7. Neither H-EDGE-01 nor H1-VOLUME-07 carries a formal score under that rubric yet, which is honestly the point of this interview — it's the intended route to giving both one.
+> **Re-pulled 2026-07-16**: the three figures flagged above are gone from the sections below. The Shell 57TB/day line is replaced in two places — the H1-VOLUME-07 status note now cites the surviving Cloudflare 6M req/sec production leg, and the Section 4 ask-script quote now cites Okta's own serverless-DuckDB figure (1M DuckDB invocations/day, 250 GB/min peak, from Julien Hurault's write-up, Evidence Level A at the time; Level B since 2026-08-19) — since a number about the interviewee's employer gives them something concrete to confirm or correct rather than a withdrawn figure about a company he has no connection to. The "used at Facebook/Google/Airbnb" line is removed with no replacement, because no primary source for it was ever located. "6+ million monthly downloads" is corrected to the v1.0.0 announcement's verbatim phrasing, "download counts are in the millions each month." The corpus and hypothesis context throughout this guide is current as of this pull: 229 catalogued entries (227 tiered, 41.9% Level A, per `scripts/count_reconcile.py`) and the 2026-07-13 rubric rescore recorded in PUBLICATION-MANUSCRIPT.md §3.7. Neither H-EDGE-01 nor H1-VOLUME-07 carries a formal score under that rubric yet, which is honestly the point of this interview — it's the intended route to giving both one.
 
-**Interviewee**: Jake Thomas
+**Interviewee**: an outside practitioner (name withheld pending confirmation)
 **Affiliation**: Okta
 **Expertise**: Production defensive cyber operations, DuckDB at scale, security data volumes
 **Interview Focus**: DuckDB edge processing, security data volume validation, production architecture
@@ -45,19 +45,19 @@ tags: [expert-interview, jake-thomas, okta, duckdb, isolation-first-security]
 **DuckDB Positioning** (from MASTER-BIBLIOGRAPHY.md's DuckDB & Edge Processing section, re-pulled 2026-07-16):
 - **Official Positioning**: Embedded analytics, SQLite alternative for OLAP workloads
 - **Key Features**: In-process analytics, no server management, OLAP-grade performance, stable on-disk storage format since v1.0.0 (June 3, 2024)
-- **Status**: Production-ready. The corpus now carries several DuckDB-relevant entries beyond the official docs page: the v1.0-1.4 release history (Evidence Level B), the DuckLake v1.0 lakehouse format with first-party BENCH-E catalog failure-mode findings run on DuckDB 1.5.3 (Evidence Level B, project/vendor-authoritative), a first-party OCSF row-level-security overhead measurement run directly on DuckDB 1.5.3 (Evidence Level B, single host), the Data Inlining in DuckLake vendor benchmark (Evidence Level C), and Julien Hurault's Okta multi-engine data-stack write-up (Evidence Level A when verified 2026-06-05; Level B since 2026-08-19) — the last of which already documents an Okta production number worth confirming with Jake directly: serverless DuckDB at 1M DuckDB invocations/day, 250 GB/min peak.
-- **Note**: MASTER-BIBLIOGRAPHY.md also carries a placeholder entry for this interview itself ("Okta Security Analytics - Isolation-First Architecture with DuckDB + Iceberg," Evidence Level B, attributed to Jake Thomas as personal communication), logged as scheduled for the Q1 2026 quarterly deep dive after slipping from October 2025. It's now July 2026, so this guide is being re-pulled well past that scheduled window.
+- **Status**: Production-ready. The corpus now carries several DuckDB-relevant entries beyond the official docs page: the v1.0-1.4 release history (Evidence Level B), the DuckLake v1.0 lakehouse format with first-party BENCH-E catalog failure-mode findings run on DuckDB 1.5.3 (Evidence Level B, project/vendor-authoritative), a first-party OCSF row-level-security overhead measurement run directly on DuckDB 1.5.3 (Evidence Level B, single host), the Data Inlining in DuckLake vendor benchmark (Evidence Level C), and Julien Hurault's Okta multi-engine data-stack write-up (Evidence Level A when verified 2026-06-05; Level B since 2026-08-19) — the last of which already documents an Okta production number worth confirming with the interviewee directly: serverless DuckDB at 1M DuckDB invocations/day, 250 GB/min peak.
+- **Note**: MASTER-BIBLIOGRAPHY.md also carries a placeholder entry for this interview itself ("Okta Security Analytics - Isolation-First Architecture with DuckDB + Iceberg," Evidence Level B, attributed to an outside practitioner as personal communication), logged as scheduled for the Q1 2026 quarterly deep dive after slipping from October 2025. It's now July 2026, so this guide is being re-pulled well past that scheduled window.
 
 **Current Evidence Gaps**:
 - **H-EDGE-01**: Still proposed, still not formally validated - "DuckDB enables edge/endpoint security analytics." It sits outside the nine hypotheses scored under the 2026-07-13 rubric rescore (PUBLICATION-MANUSCRIPT.md §3.7) because it has no quantitative leg yet, so this interview is the intended route to giving it one.
-- **Production deployments**: Jake Thomas (Okta) remains the primary intended validation source; Julien Hurault's write-up gives a secondary, already-verified Okta data point worth checking against what Jake is actually running today.
+- **Production deployments**: An outside practitioner remains the primary intended validation source; Julien Hurault's write-up gives a secondary, already-verified Okta data point worth checking against what their team is actually running today.
 - **Security-specific benchmarks**: partially closed. The review's own first-party OCSF row-level-security bench now runs on DuckDB 1.5.3, so RLS overhead specifically has a measured number; general DuckDB security-workload performance (query latency, throughput under a security-telemetry shape) is still absent from the literature review.
 
 **Related Hypotheses**:
 - **H1-VOLUME-07** (Security Data Volumes): Partially validated at large scale. The Shell 57TB/day figure was withdrawn 2026-06-05 as fabricated-class and no longer supports this hypothesis; the surviving large-scale leg is Cloudflare's 6M req/sec production throughput (Evidence Level A, verified at primary). Mid-market validation is still the open gap this interview targets.
 - **H3-PERFORMANCE-01** (OLAP Performance): Now High Confidence (4 stars, 19/25 under the 2026-07-13 rubric rescore) on the Cloudflare leg plus a first-party CIDR probe; a DuckDB comparison at security-relevant scale isn't part of that score yet, so it's a clean opening for this interview.
 
-**Evidence Level Target**: A (production deployment, quantitative metrics from Jake)
+**Evidence Level Target**: A (production deployment, quantitative metrics from the interviewee)
 
 **Corpus status** (2026-07-16): the live bibliography holds 229 catalogued `#### ` entries, 227 tiered, at 41.9% Evidence Level A (`scripts/count_reconcile.py`). Nine hypotheses carry a formal score under the 2026-07-13 rescore - one strongly validated, two high confidence, two moderate, four preliminary - and H-EDGE-01 and H1-VOLUME-07 are not among them, which is the honest way of saying this interview is trying to move both from unscored to scored.
 
@@ -352,7 +352,7 @@ tags: [expert-interview, jake-thomas, okta, duckdb, isolation-first-security]
 
 ### Immediate (Within 24 hours)
 1. **Transcribe Interview**: Key quotes, quantitative data, production architecture details
-2. **Update MASTER-BIBLIOGRAPHY.md**: Add Jake Thomas as evidence source
+2. **Update MASTER-BIBLIOGRAPHY.md**: Add the outside practitioner as evidence source (only if interviewed and confirmed)
 3. **Hypothesis Updates**:
    - Validate H-EDGE-01 with production evidence (upgrade to validated status)
    - Update H1-VOLUME-07 with mid-market data
@@ -368,8 +368,8 @@ tags: [expert-interview, jake-thomas, okta, duckdb, isolation-first-security]
 6. **Book Integration**: Add edge processing section to Chapter 9 (Emerging Patterns)
 
 ### Follow-up Validation
-7. **Cross-Reference**: Compare Jake's insights with Lisa Cao (catalog/format implications for edge)
-8. **Additional Practitioners**: Contact any DuckDB practitioners Jake recommends
+7. **Cross-Reference**: Compare insights with the catalog-landscape interviewee (catalog/format implications for edge)
+8. **Additional Practitioners**: Contact any DuckDB practitioners the interviewee recommends
 9. **Vendor Validation**: Follow up with MotherDuck or DuckDB Labs for product roadmap insights
 
 ---
@@ -378,7 +378,7 @@ tags: [expert-interview, jake-thomas, okta, duckdb, isolation-first-security]
 
 **Recording**:
 - [ ] Request permission to record (for accuracy, not publication)
-- [ ] Clarify attribution: "Jake Thomas, Okta" vs "security practitioner" vs anonymous
+- [ ] Clarify attribution: named practitioner vs anonymous (if an interview is ever held)
 - [ ] Okta PR/legal: Any clearance needed for production deployment details?
 
 **Consent for Use**:
@@ -401,17 +401,17 @@ tags: [expert-interview, jake-thomas, okta, duckdb, isolation-first-security]
 
 ## Prepared Follow-ups
 
-### If Jake Provides Quantitative Metrics
+### If the Interviewee Provides Quantitative Metrics
 - "Can I cite these numbers in the book? What attribution would you prefer?"
 - "Are these specific to Okta, or representative of the industry?"
 - "What's the margin of error? (Best case, typical case, worst case)"
 
-### If Jake Describes Production Architecture
+### If the Interviewee Describes Production Architecture
 - "Can you share an architecture diagram, or should I sketch one based on your description?"
 - "Any security-sensitive details I should keep confidential?"
 - "Can I use Okta as a named case study, or should I anonymize?"
 
-### If Jake Identifies Trade-offs
+### If the Interviewee Identifies Trade-offs
 - "Can you quantify the trade-off? (e.g., DuckDB is 50% cheaper but 2× slower)"
 - "When does the trade-off flip? (Scale, use case, team profile)"
 - "What would change your recommendation? (DuckDB → ClickHouse, edge → central)"
@@ -421,7 +421,7 @@ tags: [expert-interview, jake-thomas, okta, duckdb, isolation-first-security]
 ## Interview Tips
 
 **Build Rapport**:
-- Acknowledge Jake's expertise in defensive cyber ops
+- Acknowledge the interviewee's expertise in defensive cyber ops
 - Reference specific security data challenges (incident response speed, threat hunting at scale)
 - Show genuine curiosity about edge processing patterns
 
@@ -441,7 +441,7 @@ tags: [expert-interview, jake-thomas, okta, duckdb, isolation-first-security]
 - Note confidence levels ("this is widespread" vs "just at Okta" vs "anecdotal")
 
 **Security Sensitivity**:
-- Recognize Jake may not be able to share all details (Okta security posture)
+- Recognize the interviewee may not be able to share all details (Okta security posture)
 - Offer anonymization if needed ("a major identity provider" vs "Okta")
 - Clarify what's publishable vs background information
 
@@ -485,7 +485,7 @@ tags: [expert-interview, jake-thomas, okta, duckdb, isolation-first-security]
 - Organizations with policies in development: only **12%** adoption (3.8× difference)
 - **60%** plan to use agentic AI within 12 months
 
-**Potential Discussion Points for Jake**:
+**Potential Discussion Points**:
 - How does Okta's isolation-first architecture enable AI/ML security initiatives?
 - Does simplified catalog governance (table-level RBAC vs RLS) correlate with AI success?
 - What governance features matter most for AI-driven security at Okta scale?
@@ -495,12 +495,12 @@ tags: [expert-interview, jake-thomas, okta, duckdb, isolation-first-security]
 **Current Bibliography Findings** (re-pulled 2026-07-16, replacing the January 2026 draft's uncatalogued figures):
 - DuckDB 1.0 released June 3, 2024 (stable on-disk storage format, production-ready; v1.0.0 announcement)
 - "Download counts are in the millions each month, and download traffic just for extensions is upwards of four terabytes each day" (v1.0.0 announcement, verbatim - replaces the earlier "6+ million monthly downloads," which was never catalogued)
-- Okta itself is a catalogued production adopter: serverless DuckDB at 1M DuckDB invocations/day, 250 GB/min peak (Julien Hurault's write-up, Evidence Level A) - worth confirming directly with Jake rather than citing secondhand
-- Gravitino: Pinterest is the confirmed adopter (Jerry Shao's "Scaling Iceberg Adoption at Pinterest with Gravitino" talk, per the cataloged Medium write-up); a broader adopter list (Uber, Apple, Intel, and others) circulates but is unverified against Gravitino's own project materials, so it shouldn't be quoted to Jake as confirmed
+- Okta itself is a catalogued production adopter: serverless DuckDB at 1M DuckDB invocations/day, 250 GB/min peak (Julien Hurault's write-up, Evidence Level A) - worth confirming directly rather than citing secondhand
+- Gravitino: Pinterest is the confirmed adopter (Jerry Shao's "Scaling Iceberg Adoption at Pinterest with Gravitino" talk, per the cataloged Medium write-up); a broader adopter list (Uber, Apple, Intel, and others) circulates but is unverified against Gravitino's own project materials, so it shouldn't be quoted as confirmed
 
-**Removed** (2026-07-10, no primary located): "Used at Facebook, Google, Airbnb" - do not quote this to Jake.
+**Removed** (2026-07-10, no primary located): "Used at Facebook, Google, Airbnb" - do not quote this.
 
-**Questions for Jake on Isolation-First Validation**:
+**Questions on Isolation-First Validation**:
 - Does Okta use network isolation + IAM as primary security controls (vs fine-grained catalog)?
 - What's the performance advantage of table-level RBAC vs row-level security for your workloads?
 - Has the isolation-first approach simplified compliance (SOC 2/ISO 27001)?
